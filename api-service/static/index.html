@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Стрімінг камер</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f0f4f8;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --accent: #0d9488;
+  --accent-hover: #0f766e;
+  --accent-soft: #ccfbf1;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --live: #16a34a;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --radius: 12px;
+  --radius-lg: 16px;
+}
+
+body {
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 16px 20px 24px;
+  gap: 14px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.brand h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand p {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.topbar-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stat-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.stat-chip strong {
+  color: var(--ink);
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.link-viewer {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.link-viewer:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.workflow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.workflow-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.workflow-step .num {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 2px solid var(--line);
+}
+
+.workflow-step strong {
+  display: block;
+  font-size: 0.9rem;
+  margin-bottom: 2px;
+}
+
+.workflow-step span {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.workflow-step.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.workflow-step.active .num {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.workflow-step.done {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.workflow-step.done .num {
+  background: var(--live);
+  color: #fff;
+  border-color: var(--live);
+}
+
+.sidebar,
+.content {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.ws-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(62, 73, 64, 0.08);
+  color: var(--muted);
+}
+
+.ws-pill::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ws-pill.ok { color: var(--live); background: #f0fdf4; }
+.ws-pill.err { color: var(--danger); background: #fef2f2; }
+
+.hero-side h2 {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+
+.hero-side p,
+.hero-side li {
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.hero-side ul {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar,
+.content {
+  min-height: 0;
+}
+
+.sidebar {
+  padding: 16px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.section {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.section-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.section h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.section-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.assign-banner {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  border: 1px solid #99f6e4;
+  margin-bottom: 12px;
+}
+
+.assign-banner.idle {
+  background: var(--surface-2);
+  color: var(--muted);
+  border-color: var(--line);
+  font-weight: 500;
+}
+
+.upload-cta {
+  margin-top: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn,
+.ghost-btn,
+.mini-btn {
+  border: none;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.btn:hover,
+.ghost-btn:hover,
+.mini-btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn {
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.btn:hover {
+  background: var(--accent-hover);
+}
+
+.ghost-btn {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.mini-btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.mini-btn.warn { color: var(--warn); border-color: #fcd34d; background: #fffbeb; }
+.mini-btn.danger { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+.mini-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
+.mini-btn.info { color: #0369a1; border-color: #bae6fd; background: #f0f9ff; }
+
+.mini-btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.mini-btn.primary:hover {
+  background: var(--accent-hover);
+}
+
+.cam-primary {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.cam-primary:hover { background: var(--accent-hover); }
+.cam-primary.open { background: var(--ink); }
+
+.lib-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 8px;
+  margin-bottom: 6px;
+}
+
+.library-list,
+.camera-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.library-card,
+.cam-card {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.68);
+  padding: 14px;
+}
+
+.library-card {
+  display: grid;
+  gap: 8px;
+}
+
+.library-card.targeting {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.library-card .lib-assign-row {
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.library-card .lib-assign-row:hover .library-name {
+  color: var(--accent);
+}
+
+.library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.library-actions .mini-btn {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.tsettings-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.library-head,
+.cam-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.library-name,
+.cam-name {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.library-meta,
+.cam-meta,
+.device-label,
+.room-label {
+  color: var(--muted);
+}
+
+.library-meta,
+.cam-meta {
+  font-size: 12px;
+}
+
+.cam-link {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #0369a1;
+  word-break: break-all;
+  text-decoration: none;
+}
+
+.cam-link:hover {
+  text-decoration: underline;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.82);
+}
+
+.badge.live { color: var(--live); background: #f0fdf4; border-color: #bbf7d0; }
+.badge.idle { color: var(--muted); }
+.badge.warning { color: var(--warn); background: #fffbeb; }
+
+.camera-group {
+  display: grid;
+  gap: 10px;
+}
+
+.room-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.device-label {
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.cam-card.selected-target {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.cam-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.assign-hint {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.empty-state {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px dashed rgba(62, 73, 64, 0.2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.content-top {
+  padding: 18px 18px 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.content-card {
+  border-radius: var(--radius);
+  padding: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.content-card .title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.content-card .strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.grid-wrap {
+  flex: 1;
+  overflow: auto;
+  padding: 18px;
+}
+
+.empty {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty-box {
+  max-width: 480px;
+  padding: 32px 28px;
+  border-radius: var(--radius-lg);
+  border: 2px dashed var(--line);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.empty-box h2 {
+  font-size: 1.1rem;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.empty-steps {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.empty-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.empty-steps li b {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+}
+
+.vgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vgrid.one {
+  grid-template-columns: 1fr;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.tile {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #111;
+  border: 1px solid rgba(255,255,255,0.14);
+  aspect-ratio: 16 / 9;
+  box-shadow: 0 18px 44px rgba(15, 19, 15, 0.28);
+}
+
+.tile video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  background: #000;
+}
+
+.tbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.tbar-top {
+  top: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.78) 0%, transparent 100%);
+}
+
+.tbar-bottom {
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(0,0,0,0.82) 0%, transparent 100%);
+}
+
+.tname {
+  color: #fff;
+  font-weight: 700;
+}
+
+.tvfile,
+.tvc {
+  font-size: 12px;
+  color: rgba(255,255,255,0.74);
+}
+
+.tbtn-close,
+.tbtn-whep {
+  border: none;
+  cursor: pointer;
+  color: #fff;
+}
+
+.tbtn-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.12);
+}
+
+.tbtn-whep {
+  padding: 8px 10px;
+  border-radius: 999px;
+  background: rgba(47, 113, 148, 0.22);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tpill {
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tpill.loading { background: rgba(213, 139, 49, 0.22); color: #f2c98b; }
+.tpill.live { background: rgba(74, 154, 126, 0.24); color: #9be0cb; }
+.tpill.error { background: rgba(196, 90, 67, 0.26); color: #f4b6a5; }
+
+.tloader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(15, 15, 15, 0.52);
+  color: #f1e8d5;
+  text-align: center;
+}
+
+.tloader.off { display: none; }
+
+.tbtn-settings {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.12);
+  border: none;
+  cursor: pointer;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tsettings {
+  position: absolute;
+  inset: 0;
+  background: rgba(6,10,14,0.95);
+  backdrop-filter: blur(12px);
+  padding: 14px;
+  overflow-y: auto;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 3;
+  border-radius: 22px;
+}
+
+.tsettings.open { display: flex; }
+
+.tsettings-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tsettings-head h4 {
+  color: #eef3f8;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tsettings-label {
+  color: rgba(255,255,255,0.4);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-top: 4px;
+}
+
+.tsettings-current {
+  font-size: 12px;
+  color: rgba(255,255,255,0.6);
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.06);
+}
+
+.tslib-item {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.1);
+  cursor: pointer;
+  color: #dbe6f0;
+  font-size: 12px;
+  text-align: left;
+  transition: background 130ms;
+}
+
+.tslib-item:hover { background: rgba(255,255,255,0.14); }
+
+.tslib-item.active {
+  border-color: rgba(74,154,126,0.5);
+  color: #9be0cb;
+  background: rgba(74,154,126,0.1);
+}
+
+.tslib-reset {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.55);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 130ms;
+}
+
+.tslib-reset:hover { background: rgba(255,255,255,0.09); }
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid rgba(255,255,255,0.16);
+  border-top-color: #fff;
+  animation: spin 0.8s linear infinite;
+}
+
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  max-width: 360px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(31, 42, 44, 0.92);
+  color: #f7f2ea;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.22);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.toast.error { background: rgba(116, 38, 29, 0.95); }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.quick-launch {
+  padding: 0 18px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ql-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.58);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  transition: background 140ms, border-color 140ms, color 140ms;
+}
+
+.ql-chip:hover { background: rgba(255,255,255,0.9); }
+
+.ql-chip.open {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
+.ql-chip.live .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--live);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.content-title {
+  padding: 16px 18px 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+@media (max-width: 1100px) {
+  .workflow,
+  .layout,
+  .content-top {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell { padding: 10px; }
+  .vgrid { grid-template-columns: 1fr; }
+  .upload-cta,
+  .cam-actions,
+  .topbar { flex-direction: column; align-items: stretch; }
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <h1>Стрімінг камер</h1>
+      <p>Завантаж відео → обери камеру → перегляд по WebRTC (низька затримка)</p>
+    </div>
+    <div class="topbar-stats">
+      <span class="stat-chip">Камер<strong id="heroCamCount">0</strong></span>
+      <span class="stat-chip">Файлів<strong id="heroLibraryCount">0</strong></span>
+      <span class="stat-chip">LIVE<strong id="heroLiveCount">0</strong></span>
+    </div>
+    <div class="topbar-actions">
+      <div class="ws-pill" id="wsPill">Підключення…</div>
+      <a class="link-viewer" href="/viewer" target="_blank" rel="noreferrer">Окремий переглядач</a>
+    </div>
+  </header>
+
+  <div class="workflow" id="workflow">
+    <div class="workflow-step" id="wfStep1">
+      <span class="num">1</span>
+      <div>
+        <strong>Завантаж відео</strong>
+        <span>Кнопка «Завантажити» зліва — файл потрапляє в бібліотеку</span>
+      </div>
+    </div>
+    <div class="workflow-step" id="wfStep2">
+      <span class="num">2</span>
+      <div>
+        <strong>Обери камеру</strong>
+        <span>Натисни cam1…cam8 під файлом або «Обрати відео» у списку камер</span>
+      </div>
+    </div>
+    <div class="workflow-step" id="wfStep3">
+      <span class="num">3</span>
+      <div>
+        <strong>Дивись трансляцію</strong>
+        <span>Плитка підключається по WebRTC (низька затримка), до 8 одночасно</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section class="section">
+        <div class="section-head">
+          <span class="section-badge">1</span>
+          <h3>Бібліотека відео</h3>
+        </div>
+        <p class="section-hint">Тут зберігаються ролики. Під кожним файлом — кнопки камер для миттєвого запуску плитки.</p>
+        <div id="assignBanner" class="assign-banner idle">Крок 2: натисни cam1…cam8 під відео або «Обрати відео» біля камери</div>
+        <div class="upload-cta">
+          <button class="btn" id="uploadBtn">＋ Завантажити відео</button>
+          <button class="ghost-btn" id="clearTargetBtn" type="button">Скинути вибір</button>
+        </div>
+        <input id="libraryUploadInput" type="file" accept="video/*" hidden>
+        <div class="library-list" id="libraryList"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <span class="section-badge">2</span>
+          <h3>Список камер</h3>
+        </div>
+        <p class="section-hint">Кожна камера — окремий потік. Без файлу показує тестову анімацію.</p>
+        <div class="camera-tree" id="cameraTree"></div>
+      </section>
+    </aside>
+
+    <main class="content">
+      <p class="content-title">Плитки перегляду</p>
+      <div class="content-top">
+        <div class="content-card">
+          <span class="title">Активні зараз</span>
+          <span class="strong" id="statActive">0</span>
+        </div>
+        <div class="content-card">
+          <span class="title">З твоїм відео</span>
+          <span class="strong" id="statAssigned">0</span>
+        </div>
+        <div class="content-card">
+          <span class="title">Відкрито плиток</span>
+          <span class="strong" id="statOpen">0</span>
+        </div>
+      </div>
+
+      <div class="quick-launch" id="quickLaunch"></div>
+
+      <div class="grid-wrap" id="gridWrap">
+        <div class="empty" id="emptyHint">
+          <div class="empty-box">
+            <h2>Плиток ще немає</h2>
+            <ol class="empty-steps">
+              <li><b>1</b><span>Завантаж відео в бібліотеку зліва (або відкрий камеру з генератором)</span></li>
+              <li><b>2</b><span>Під файлом натисни <strong>cam1</strong>…<strong>cam8</strong> — відео піде на цю камеру</span></li>
+              <li><b>3</b><span>Тут з’явиться плитка — відео по <strong>WebRTC</strong> (швидко)</span></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = window.location.origin;
+const WS_URL = API.replace(/^http/, 'ws') + '/ws';
+const WHEP_API = API + '/whep';
+
+const cams = {};
+const tiles = new Map();
+let roomsData = [];
+let libraryData = [];
+let assignTargetCameraId = null;
+let ws = null;
+let grid = null;
+let toastTimer = null;
+
+function waitIceGathering(pc, timeoutMs = 4000) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => {
+      if (pc.iceGatheringState === 'complete') {
+        pc.removeEventListener('icegatheringstatechange', done);
+        resolve();
+      }
+    };
+    pc.addEventListener('icegatheringstatechange', done);
+    setTimeout(resolve, timeoutMs);
+  });
+}
+
+/** WebRTC через WHEP (MediaMTX) — мінімальна затримка для плиток. */
+class WHEPPlayer {
+  constructor(streamPath) {
+    this.streamPath = streamPath;
+    this.pc = null;
+    this.resourceURL = null;
+    this.touchTimer = null;
+    this.stopped = false;
+    this.videoEl = null;
+  }
+
+  async connect(videoEl) {
+    this.videoEl = videoEl;
+    this.stopped = false;
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    });
+    this.pc = pc;
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.ontrack = ev => {
+      const stream = ev.streams[0] || new MediaStream([ev.track]);
+      videoEl.srcObject = stream;
+      videoEl.play().catch(() => {});
+    };
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIceGathering(pc);
+
+    const res = await fetch(`${WHEP_API}/${this.streamPath}/whep`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/sdp' },
+      body: pc.localDescription.sdp
+    });
+    if (!res.ok) throw new Error(`WHEP HTTP ${res.status}`);
+
+    const answer = await res.text();
+    let loc = res.headers.get('Location');
+    if (loc) {
+      if (loc.startsWith('/')) loc = API + loc;
+      else if (!loc.startsWith('http')) loc = `${API}/whep/${this.streamPath}/whep`;
+      this.resourceURL = loc;
+    }
+    await pc.setRemoteDescription({ type: 'answer', sdp: answer });
+    this._startTouch();
+  }
+
+  _startTouch() {
+    const ping = () => {
+      if (this.stopped) return;
+      fetch(`${API}/streams/${this.streamPath}/touch`, { method: 'POST' }).catch(() => {});
+    };
+    ping();
+    this.touchTimer = setInterval(ping, 4000);
+  }
+
+  close() {
+    this.stopped = true;
+    clearInterval(this.touchTimer);
+    if (this.resourceURL) {
+      fetch(this.resourceURL, { method: 'DELETE' }).catch(() => {});
+      this.resourceURL = null;
+    }
+    if (this.pc) {
+      this.pc.close();
+      this.pc = null;
+    }
+    if (this.videoEl) {
+      this.videoEl.pause();
+      this.videoEl.srcObject = null;
+    }
+  }
+}
+
+/** Спочатку WebRTC, якщо недоступно — HLS (для інших фронтів / fallback). */
+class StreamPlayer {
+  constructor(streamPath) {
+    this.streamPath = streamPath;
+    this.impl = null;
+    this.mode = '';
+  }
+
+  async connect(videoEl) {
+    const whep = new WHEPPlayer(this.streamPath);
+    try {
+      await whep.connect(videoEl);
+      this.impl = whep;
+      this.mode = 'webrtc';
+      return;
+    } catch (err) {
+      console.warn('[player] WebRTC failed, trying HLS', err);
+    }
+    const hls = new HLSPlayer(this.streamPath);
+    await hls.connect(videoEl);
+    this.impl = hls;
+    this.mode = 'hls';
+  }
+
+  close() {
+    this.impl?.close();
+    this.impl = null;
+  }
+}
+
+class HLSPlayer {
+  constructor(streamPath) {
+    this.hlsURL = `${API}/hls/${streamPath}/index.m3u8`;
+    this.stopped = false;
+    this.seen = new Set();
+    this.queue = [];
+    this.busy = false;
+    this.videoEl = null;
+    this.ms = null;
+    this.sb = null;
+  }
+
+  async connect(videoEl) {
+    this.videoEl = videoEl;
+    this.stopped = false;
+
+    // Safari supports HLS natively — just set src.
+    if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      videoEl.src = this.hlsURL;
+      return;
+    }
+
+    if (!window.MediaSource) throw new Error('HLS не підтримується браузером');
+
+    this.ms = new MediaSource();
+    videoEl.src = URL.createObjectURL(this.ms);
+    await new Promise(res => this.ms.addEventListener('sourceopen', res, { once: true }));
+    this.sb = this.ms.addSourceBuffer('video/mp2t');
+    this._poll();
+  }
+
+  async _appendSeg(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`seg ${r.status}`);
+    const buf = await r.arrayBuffer();
+    await new Promise((ok, fail) => {
+      this.sb.addEventListener('updateend', ok, { once: true });
+      this.sb.addEventListener('error',     fail, { once: true });
+      this.sb.appendBuffer(buf);
+    });
+  }
+
+  async _drain() {
+    if (this.busy) return;
+    this.busy = true;
+    while (this.queue.length && !this.stopped) {
+      try { await this._appendSeg(this.queue.shift()); } catch (_) {}
+    }
+    this.busy = false;
+  }
+
+  async _poll() {
+    const base = this.hlsURL.substring(0, this.hlsURL.lastIndexOf('/') + 1);
+    while (!this.stopped) {
+      try {
+        const r = await fetch(this.hlsURL, { cache: 'no-store' });
+        if (r.ok) {
+          for (const line of (await r.text()).split('\n')) {
+            const seg = line.trim();
+            if (!seg || seg.startsWith('#')) continue;
+            const url = seg.startsWith('http') ? seg : base + seg;
+            if (!this.seen.has(url)) { this.seen.add(url); this.queue.push(url); this._drain(); }
+          }
+        }
+      } catch (_) {}
+      await sleep(2000);
+    }
+  }
+
+  close() {
+    this.stopped = true;
+    if (this.videoEl) { this.videoEl.pause(); this.videoEl.src = ''; }
+    if (this.ms?.readyState === 'open') try { this.ms.endOfStream(); } catch (_) {}
+  }
+}
+
+function connectWS() {
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => setPill('ok', 'Онлайн');
+  ws.onclose = () => {
+    setPill('err', 'Офлайн…');
+    setTimeout(connectWS, 3000);
+  };
+  ws.onerror = () => ws.close();
+  ws.onmessage = event => {
+    const { type, data } = JSON.parse(event.data);
+    if (type === 'init') {
+      data.forEach(cam => { cams[cam.id] = cam; });
+      bootstrapData();
+      return;
+    }
+    if (type === 'camera_updated') {
+      cams[data.id] = data;
+      renderCameraTree();
+      patchTile(data);
+      updateStats();
+    }
+  };
+}
+
+function setPill(state, text) {
+  const pill = document.getElementById('wsPill');
+  pill.className = `ws-pill ${state}`;
+  pill.textContent = text;
+}
+
+async function bootstrapData() {
+  await Promise.all([fetchRooms(), fetchLibrary()]);
+  renderCameraTree();
+  renderLibrary();
+  updateStats();
+}
+
+async function fetchRooms() {
+  try {
+    const res = await fetch(`${API}/rooms`);
+    roomsData = await res.json();
+  } catch (_) {
+    roomsData = [];
+  }
+}
+
+async function fetchLibrary() {
+  const res = await fetch(`${API}/library`);
+  libraryData = await res.json();
+  renderLibrary();
+  updateStats();
+}
+
+function renderLibrary() {
+  const box = document.getElementById('libraryList');
+  box.innerHTML = '';
+
+  if (!libraryData.length) {
+    box.innerHTML = `<div class="empty-state">Ще немає жодного файла. Завантаж перший ролик у бібліотеку.</div>`;
+    return;
+  }
+
+  libraryData.forEach(item => {
+    const usedBy = Object.values(cams).filter(cam => cam.video_asset_id === item.id).length;
+    const card = document.createElement('div');
+    card.className = `library-card${assignTargetCameraId ? ' targeting' : ''}`;
+    card.innerHTML = `
+      <div class="library-head">
+        <span class="badge ${usedBy ? 'live' : 'idle'}">${usedBy ? `на ${usedBy} кам.` : 'не використовується'}</span>
+      </div>
+      <div class="lib-assign-row">
+        <div class="library-name">${esc(item.name)}</div>
+        <div class="library-meta">${formatBytes(item.size_bytes)} · ${formatDate(item.uploaded_at)}</div>
+      </div>
+      <div class="lib-label">Відкрити трансляцію на камері</div>
+      <div class="library-actions" data-lib-actions="${esc(item.id)}"></div>`;
+    const assignRow = card.querySelector('.lib-assign-row');
+    if (assignTargetCameraId) {
+      assignRow.addEventListener('click', () => assignLibraryToSelectedCamera(item));
+    }
+    const actions = card.querySelector('[data-lib-actions]');
+    Object.values(cams).forEach(cam => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mini-btn primary';
+      btn.textContent = cam.id;
+      btn.title = `${item.name} → ${cam.name}`;
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        openVideoOnCamera(cam.id, item.id, item.name);
+      });
+      actions.appendChild(btn);
+    });
+    box.appendChild(card);
+  });
+}
+
+function renderCameraTree() {
+  const box = document.getElementById('cameraTree');
+  box.innerHTML = '';
+
+  if (!roomsData.length) {
+    box.innerHTML = `<div class="empty-state">Не вдалося отримати дерево кімнат. Поточні дані з'являться після підключення API.</div>`;
+    return;
+  }
+
+  roomsData.forEach(room => {
+    const group = document.createElement('div');
+    group.className = 'camera-group';
+    group.appendChild(el('div', 'room-label', room.name));
+
+    (room.devices || []).forEach(device => {
+      group.appendChild(el('div', 'device-label', device.name));
+
+      (device.cameras || []).forEach(rawCam => {
+        const cam = cams[rawCam.id] || rawCam;
+        const card = document.createElement('div');
+        card.className = `cam-card${assignTargetCameraId === cam.id ? ' selected-target' : ''}`;
+        const videoUrl = `${API}/hls/${cam.stream_path}/index.m3u8`;
+        const isOpen = tiles.has(cam.id);
+        card.innerHTML = `
+          <div class="cam-head">
+            <div>
+              <div class="cam-name">${esc(cam.id)} · ${esc(cam.name)}</div>
+              <div class="cam-meta">${cam.video_file ? `📁 ${esc(cam.video_file)}` : '🎨 Тестовий генератор'}</div>
+            </div>
+            <span class="badge ${cam.active ? 'live' : 'idle'}">${cam.active ? `LIVE · ${cam.viewers || 0} гляд.` : 'вимкнено'}</span>
+          </div>
+          <button type="button" class="cam-primary ${isOpen ? 'open' : ''}" data-action="toggle">${isOpen ? '■ Закрити плитку' : '▶ Увімкнути перегляд'}</button>
+          <div class="cam-actions">
+            <button class="mini-btn ${assignTargetCameraId === cam.id ? 'active' : ''}" data-action="select">${assignTargetCameraId === cam.id ? '✓ Обрана' : 'Обрати для відео'}</button>
+            <button class="mini-btn info" data-action="copy-link">Посилання HLS</button>
+            ${cam.video_file ? '<button class="mini-btn danger" data-action="clear">Без відео</button>' : ''}
+          </div>
+          ${assignTargetCameraId === cam.id ? '<div class="assign-hint">↑ Клікни файл у бібліотеці (крок 1)</div>' : ''}`;
+
+        card.querySelector('[data-action="toggle"]').addEventListener('click', e => {
+          e.stopPropagation();
+          toggle(cam.id);
+        });
+
+        card.querySelector('[data-action="select"]').addEventListener('click', e => {
+          e.stopPropagation();
+          assignTargetCameraId = assignTargetCameraId === cam.id ? null : cam.id;
+          updateAssignBanner();
+          renderCameraTree();
+          renderLibrary();
+        });
+
+        card.querySelector('[data-action="copy-link"]').addEventListener('click', async e => {
+          e.stopPropagation();
+          await copyVideoLink(videoUrl, cam.name);
+        });
+
+        const clearBtn = card.querySelector('[data-action="clear"]');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', async e => {
+            e.stopPropagation();
+            await clearVideo(cam.id);
+          });
+        }
+
+        group.appendChild(card);
+      });
+    });
+
+    box.appendChild(group);
+  });
+}
+
+async function uploadLibraryVideo(file) {
+  const fd = new FormData();
+  fd.append('video', file);
+  showToast(`Завантажуємо "${file.name}"…`);
+  console.info('[library] upload start', file.name, file.size);
+
+  try {
+    const res = await fetch(`${API}/library`, { method: 'POST', body: fd });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const payload = await res.json();
+    console.info('[library] upload success', payload);
+    showToast(`Файл "${file.name}" завантажено в бібліотеку.`);
+    await fetchLibrary();
+  } catch (err) {
+    console.error('[library] upload error', err);
+    showToast(`Помилка завантаження: ${err.message}`, true);
+  }
+}
+
+async function refreshCameras() {
+  const list = await fetch(`${API}/cameras`).then(r => r.json());
+  list.forEach(cam => { cams[cam.id] = cam; });
+  renderCameraTree();
+  updateStats();
+}
+
+async function assignCameraVideo(cameraId, videoId, name, { startStream = false, openTileAfter = false } = {}) {
+  const tileOpen = tiles.has(cameraId);
+  showToast(`Призначаємо "${name}" на ${cameraId}…`);
+  console.info('[camera] assign start', { cameraId, videoId, startStream, openTileAfter, tileOpen });
+
+  const res = await fetch(`${API}/cameras/${cameraId}/assign`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      video_id: videoId,
+      start_stream: startStream || tileOpen || openTileAfter
+    })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+  await refreshCameras();
+  await fetchLibrary();
+  console.info('[camera] assign success', { cameraId, videoId });
+
+  if (tileOpen) {
+    await reconnectTileStream(cameraId);
+  } else if (openTileAfter) {
+    await openTile(cameraId);
+  }
+}
+
+async function openVideoOnCamera(cameraId, videoId, name) {
+  if (tiles.size >= 8 && !tiles.has(cameraId)) {
+    showToast('Максимум 8 плиток одночасно.', true);
+    return;
+  }
+  try {
+    await assignCameraVideo(cameraId, videoId, name, { startStream: true, openTileAfter: true });
+    showToast(`"${name}" на ${cameraId} — плитка відкрита.`);
+    assignTargetCameraId = null;
+    updateAssignBanner();
+  } catch (err) {
+    console.error('[camera] openVideoOnCamera error', err);
+    showToast(`Помилка: ${err.message}`, true);
+  }
+}
+
+async function assignLibraryToSelectedCamera(item) {
+  if (!assignTargetCameraId) {
+    showToast('Спочатку натисни "Обрати відео" біля потрібної камери.', true);
+    return;
+  }
+  const cameraId = assignTargetCameraId;
+  try {
+    await assignCameraVideo(cameraId, item.id, item.name, { startStream: true, openTileAfter: true });
+    showToast(`"${item.name}" транслюється на ${cameraId}.`);
+    assignTargetCameraId = null;
+    updateAssignBanner();
+  } catch (err) {
+    console.error('[camera] assign error', err);
+    showToast(`Помилка призначення: ${err.message}`, true);
+  }
+}
+
+async function clearVideo(cameraId) {
+  showToast(`Знімаємо файл з ${cameraId}…`);
+  console.info('[camera] clear start', cameraId);
+  try {
+    const res = await fetch(`${API}/cameras/${cameraId}/clear`, { method: 'POST' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    console.info('[camera] clear success', cameraId);
+    showToast(`Камера ${cameraId} повернута на генератор.`);
+    if (assignTargetCameraId === cameraId) {
+      assignTargetCameraId = null;
+      updateAssignBanner();
+    }
+    await fetchLibrary();
+    renderCameraTree();
+  } catch (err) {
+    console.error('[camera] clear error', err);
+    showToast(`Помилка скидання: ${err.message}`, true);
+  }
+}
+
+function openTileSettings(id) {
+  const entry = tiles.get(id);
+  if (!entry) return;
+  const panel = entry.el.querySelector('.tsettings');
+  if (!panel) return;
+  const opening = !panel.classList.contains('open');
+  panel.classList.toggle('open');
+  if (opening) renderTileSettings(id, panel);
+}
+
+function renderTileSettings(id, panel) {
+  const cam = cams[id] || {};
+  panel.innerHTML = `
+    <div class="tsettings-head">
+      <h4>Джерело — ${esc(cam.name || id)}</h4>
+      <button class="tbtn-close" style="flex-shrink:0" onclick="this.closest('.tsettings').classList.remove('open')">×</button>
+    </div>
+    <div class="tsettings-label">Зараз</div>
+    <div class="tsettings-current">${cam.video_file ? '▶ ' + esc(cam.video_file) : 'Генератор сцени'}</div>
+    ${cam.video_file ? `<button class="tslib-reset" onclick="clearVideoFromTile('${esc(id)}')">↩ Повернути генератор</button>` : ''}
+    <div class="tsettings-label" style="margin-top:6px">HLS URL</div>
+    <div class="tsettings-current" style="cursor:pointer" onclick="navigator.clipboard.writeText('${esc(API)}/hls/${esc(cam.stream_path)}/index.m3u8').then(()=>showToast('HLS URL скопійовано.'))">${esc(API)}/hls/${esc(cam.stream_path)}/index.m3u8 📋</div>
+    <div class="tsettings-label" style="margin-top:6px">Бібліотека</div>
+    <div id="tslib-${esc(id)}"><div style="color:rgba(255,255,255,0.35);font-size:12px;padding:6px 0">Завантаження…</div></div>`;
+
+  fetch(`${API}/library`)
+    .then(r => r.json())
+    .then(lib => {
+      const box = document.getElementById(`tslib-${id}`);
+      if (!box) return;
+      if (!lib.length) {
+        box.innerHTML = '<div style="color:rgba(255,255,255,0.35);font-size:12px;padding:6px 0">Бібліотека порожня. Завантаж файл.</div>';
+        return;
+      }
+      let html = lib.map(item => `
+        <button class="tslib-item ${cam.video_asset_id === item.id ? 'active' : ''}"
+          onclick="assignFromTile('${esc(id)}','${esc(item.id)}','${esc(item.name)}')">
+          ${esc(item.name)}
+          <span style="color:rgba(255,255,255,0.38);margin-left:6px">${formatBytes(item.size_bytes)}</span>
+          ${cam.video_asset_id === item.id ? ' ✓' : ''}
+        </button>`).join('');
+      const others = Object.values(cams).filter(c => c.id !== id);
+      if (cam.video_asset_id && others.length) {
+        html += `<div class="tsettings-label" style="margin-top:10px">Те саме відео на іншій камері</div>
+          <div class="tsettings-others">${others.map(c => `
+            <button type="button" class="mini-btn" style="background:rgba(255,255,255,0.12);color:#fff;border:0"
+              onclick="duplicateVideoToCamera('${esc(id)}','${esc(c.id)}')">${esc(c.id)}</button>`).join('')}</div>`;
+      }
+      box.innerHTML = html;
+    })
+    .catch(() => {});
+}
+
+async function assignFromTile(cameraId, videoId, name) {
+  try {
+    await assignCameraVideo(cameraId, videoId, name, { startStream: true });
+    showToast(`"${name}" — оновлено на ${cameraId}.`);
+    const entry = tiles.get(cameraId);
+    if (entry) {
+      const panel = entry.el.querySelector('.tsettings');
+      if (panel?.classList.contains('open')) setTimeout(() => renderTileSettings(cameraId, panel), 400);
+    }
+  } catch (err) {
+    showToast(`Помилка: ${err.message}`, true);
+  }
+}
+
+async function duplicateVideoToCamera(fromCameraId, toCameraId) {
+  const src = cams[fromCameraId];
+  if (!src?.video_asset_id) {
+    showToast('На цій плитці немає призначеного відео.', true);
+    return;
+  }
+  await openVideoOnCamera(toCameraId, src.video_asset_id, src.video_file || src.video_asset_id);
+}
+
+async function setTransport(cameraId, transport) {
+  showToast(`Змінюємо протокол ${cameraId} → ${transport.toUpperCase()}…`);
+  try {
+    const res = await fetch(`${API}/cameras/${cameraId}/transport`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transport })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    showToast(`${cameraId}: протокол ${transport.toUpperCase()} встановлено.`);
+    const entry = tiles.get(cameraId);
+    if (entry) {
+      const panel = entry.el.querySelector('.tsettings');
+      if (panel?.classList.contains('open')) setTimeout(() => renderTileSettings(cameraId, panel), 500);
+    }
+  } catch (err) {
+    showToast(`Помилка: ${err.message}`, true);
+  }
+}
+
+async function clearVideoFromTile(cameraId) {
+  showToast(`Знімаємо файл з ${cameraId}…`);
+  try {
+    const res = await fetch(`${API}/cameras/${cameraId}/clear`, { method: 'POST' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    showToast(`Камера ${cameraId} повернута на генератор.`);
+    await refreshCameras();
+    await fetchLibrary();
+    if (tiles.has(cameraId)) await reconnectTileStream(cameraId);
+    else renderCameraTree();
+  } catch (err) {
+    showToast(`Помилка: ${err.message}`, true);
+  }
+}
+
+function updateAssignBanner() {
+  const banner = document.getElementById('assignBanner');
+  if (!banner) return;
+  if (assignTargetCameraId) {
+    banner.className = 'assign-banner';
+    banner.textContent = `Обрано ${assignTargetCameraId} — клікни файл у списку вище`;
+  } else {
+    banner.className = 'assign-banner idle';
+    banner.textContent = 'Крок 2: натисни cam1…cam8 під відео або «Обрати для відео» у камері';
+  }
+  updateWorkflowSteps();
+}
+
+function updateWorkflowSteps() {
+  const s1 = document.getElementById('wfStep1');
+  const s2 = document.getElementById('wfStep2');
+  const s3 = document.getElementById('wfStep3');
+  if (!s1 || !s2 || !s3) return;
+
+  const hasLib = libraryData.length > 0;
+  const hasTarget = !!assignTargetCameraId;
+  const hasTiles = tiles.size > 0;
+
+  s1.className = 'workflow-step' + (hasLib ? ' done' : ' active');
+  if (hasTiles) {
+    s2.className = 'workflow-step done';
+    s3.className = 'workflow-step done';
+  } else {
+    s2.className = 'workflow-step' + (hasLib || hasTarget ? ' active' : '');
+    s3.className = 'workflow-step';
+  }
+}
+
+function toggle(id) {
+  if (tiles.has(id)) {
+    closeTile(id);
+  } else {
+    openTile(id);
+  }
+}
+
+async function reconnectTileStream(cameraId) {
+  const entry = tiles.get(cameraId);
+  if (!entry) return;
+  const cam = cams[cameraId];
+  if (!cam) return;
+
+  entry.client?.close();
+  entry.client = null;
+
+  const loader = entry.el.querySelector('[data-tl]');
+  if (loader) {
+    loader.className = 'tloader';
+    loader.innerHTML = '<div class="spinner"></div><span>Перепідключаємо WebRTC…</span>';
+  }
+  const pill = entry.el.querySelector('[data-tp]');
+  if (pill) {
+    pill.className = 'tpill loading';
+    pill.textContent = 'Оновлення…';
+  }
+
+  console.info('[camera] reconnect stream', cameraId);
+  await fetch(`${API}/cameras/${cameraId}/watch`, { method: 'POST' });
+  await waitActive(cameraId);
+  await connectWithRetry(cameraId, cam.stream_path);
+}
+
+async function openTile(id) {
+  if (tiles.size >= 8) {
+    showToast('Максимум 8 потоків одночасно.', true);
+    return;
+  }
+  const cam = cams[id];
+  if (!cam) return;
+
+  const tile = buildTile(id, cam.name, cam.stream_path, cam.video_file);
+  ensureGrid();
+  grid.appendChild(tile);
+  syncGridClass();
+  tiles.set(id, { el: tile, client: null });
+  renderCameraTree();
+  updateStats();
+
+  console.info('[camera] watch request', id);
+  try {
+    await fetch(`${API}/cameras/${id}/watch`, { method: 'POST' });
+    await waitActive(id);
+    await connectWithRetry(id, cam.stream_path);
+  } catch (err) {
+    console.error('[camera] watch error', err);
+    showError(tile, id, err.message);
+  }
+}
+
+function closeTile(id) {
+  const entry = tiles.get(id);
+  if (!entry) return;
+  entry.client?.close();
+  entry.el.remove();
+  tiles.delete(id);
+  renderCameraTree();
+  trimGrid();
+  updateStats();
+}
+
+function buildTile(id, name, streamPath, videoFile) {
+  const hlsUrl = `${API}/hls/${streamPath}/index.m3u8`;
+  const tile = el('div', 'tile');
+  tile.dataset.tileId = id;
+  tile.innerHTML = `
+    <video autoplay muted playsinline></video>
+    <div class="tbar tbar-top">
+      <div>
+        <div class="tname">${esc(name)}</div>
+        <div class="tvfile" data-tvf="${esc(id)}" ${videoFile ? '' : 'style="display:none"'}>${videoFile ? esc(videoFile) : ''}</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="tbtn-settings" title="Налаштування джерела">⚙</button>
+        <button class="tbtn-close" title="Закрити">×</button>
+      </div>
+    </div>
+    <div class="tbar tbar-bottom">
+      <span class="tvc">👁 <span data-tv="${esc(id)}">${cams[id]?.viewers || 0}</span></span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="tbtn-whep" data-hls="${esc(hlsUrl)}" title="Посилання HLS для інших сайтів">HLS ↗</button>
+        <span class="tpill loading" data-tp="${esc(id)}">Запуск…</span>
+      </div>
+    </div>
+    <div class="tloader" data-tl="${esc(id)}">
+      <div class="spinner"></div>
+      <span>Підключаємо WebRTC…<br><small>зазвичай 1–3 с</small></span>
+    </div>
+    <div class="tsettings" data-ts="${esc(id)}"></div>`;
+
+  tile.querySelector('.tbtn-settings').addEventListener('click', () => openTileSettings(id));
+  tile.querySelector('.tbtn-close').addEventListener('click', () => closeTile(id));
+  tile.querySelector('.tbtn-whep').addEventListener('click', async e => {
+    const url = e.currentTarget.dataset.hls;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('HLS URL скопійовано.');
+    } catch (_) {
+      prompt('HLS URL', url);
+    }
+  });
+  return tile;
+}
+
+function patchTile(cam) {
+  const viewers = document.querySelector(`[data-tv="${cam.id}"]`);
+  if (viewers) viewers.textContent = cam.viewers || 0;
+
+  const pill = document.querySelector(`[data-tp="${cam.id}"]`);
+  if (pill) {
+    if (cam.active) {
+      pill.className = 'tpill live';
+      pill.textContent = 'LIVE';
+    } else {
+      pill.className = 'tpill loading';
+      pill.textContent = 'Очікування…';
+    }
+  }
+
+  const file = document.querySelector(`[data-tvf="${cam.id}"]`);
+  if (file) {
+    if (cam.video_file) {
+      file.style.display = '';
+      file.textContent = cam.video_file;
+    } else {
+      file.style.display = 'none';
+      file.textContent = '';
+    }
+  }
+
+  const settingsPanel = document.querySelector(`[data-ts="${cam.id}"]`);
+  if (settingsPanel?.classList.contains('open')) {
+    renderTileSettings(cam.id, settingsPanel);
+  }
+}
+
+function showError(tile, id, msg) {
+  const loader = tile.querySelector('[data-tl]');
+  if (loader) {
+    loader.innerHTML = `
+      <span style="color:#ffcabf;font-size:13px">Помилка: ${esc(msg)}</span>
+      <button class="ghost-btn" style="margin-top:8px" onclick="retryCam('${esc(id)}')">Спробувати ще раз</button>`;
+  }
+  const pill = tile.querySelector('[data-tp]');
+  if (pill) {
+    pill.className = 'tpill error';
+    pill.textContent = 'Помилка';
+  }
+}
+
+function retryCam(id) {
+  closeTile(id);
+  setTimeout(() => openTile(id), 150);
+}
+
+function ensureGrid() {
+  if (!grid) {
+    grid = el('div', 'vgrid');
+    document.getElementById('emptyHint').style.display = 'none';
+    document.getElementById('gridWrap').appendChild(grid);
+  }
+}
+
+function trimGrid() {
+  if (grid && grid.children.length === 0) {
+    grid.remove();
+    grid = null;
+    document.getElementById('emptyHint').style.display = '';
+  }
+}
+
+function syncGridClass() {
+  if (!grid) return;
+  grid.className = 'vgrid' + (grid.children.length === 1 ? ' one' : '');
+}
+
+function waitActive(id) {
+  if (cams[id]?.active) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + 45000;
+    let tick = 0;
+    const interval = setInterval(async () => {
+      if (cams[id]?.active) {
+        clearInterval(interval);
+        resolve();
+        return;
+      }
+      if (Date.now() > deadline) {
+        clearInterval(interval);
+        reject(new Error('камера не відповіла за 45 секунд'));
+        return;
+      }
+      if (++tick % 5 === 0) {
+        try {
+          const list = await fetch(`${API}/cameras`).then(r => r.json());
+          const cam = list.find(entry => entry.id === id);
+          if (cam) {
+            cams[id] = cam;
+            renderCameraTree();
+            if (cam.active) {
+              clearInterval(interval);
+              resolve();
+            }
+          }
+        } catch (_) {}
+      }
+    }, 400);
+  });
+}
+
+async function connectWithRetry(id, path) {
+  const entry = tiles.get(id);
+  if (!entry) return;
+  const video = entry.el.querySelector('video');
+  const client = new StreamPlayer(path);
+  entry.client = client;
+  let lastError;
+  for (let i = 0; i < 8; i++) {
+    try {
+      await client.connect(video);
+      const loader = entry.el.querySelector('[data-tl]');
+      if (loader) loader.className = 'tloader off';
+      const pill = entry.el.querySelector('[data-tp]');
+      if (pill) {
+        pill.className = 'tpill live';
+        pill.textContent = client.mode === 'webrtc' ? 'WebRTC' : 'HLS';
+      }
+      patchTile(cams[id] || { id, active: true, viewers: 0 });
+      return;
+    } catch (err) {
+      lastError = err;
+      await sleep(1200);
+    }
+  }
+  throw lastError || new Error('не вдалося підключити WebRTC/HLS');
+}
+
+function updateStats() {
+  const allCams = Object.values(cams);
+  const activeCount = allCams.filter(cam => cam.active).length;
+  const assignedCount = allCams.filter(cam => cam.video_file).length;
+
+  document.getElementById('heroCamCount').textContent = String(allCams.length);
+  document.getElementById('heroLibraryCount').textContent = String(libraryData.length);
+  document.getElementById('heroLiveCount').textContent = String(activeCount);
+  document.getElementById('statActive').textContent = String(activeCount);
+  document.getElementById('statAssigned').textContent = String(assignedCount);
+  document.getElementById('statOpen').textContent = String(tiles.size);
+  renderQuickLaunch();
+  updateWorkflowSteps();
+}
+
+function renderQuickLaunch() {
+  const box = document.getElementById('quickLaunch');
+  if (!box) return;
+  box.innerHTML = '';
+  Object.values(cams)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .forEach(cam => {
+      const isOpen = tiles.has(cam.id);
+      const chip = document.createElement('button');
+      chip.className = `ql-chip${isOpen ? ' open' : ''}${cam.active ? ' live' : ''}`;
+      chip.innerHTML = `${cam.active ? '<span class="dot"></span>' : ''}${esc(cam.name)}`;
+      chip.title = `${cam.stream_path} — ${isOpen ? 'закрити' : 'відкрити'} потік`;
+      chip.addEventListener('click', () => toggle(cam.id));
+      box.appendChild(chip);
+    });
+}
+
+function showToast(message, isError = false) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.className = `toast show${isError ? ' error' : ''}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.className = 'toast';
+  }, 3600);
+}
+
+async function copyVideoLink(url, name) {
+  try {
+    await navigator.clipboard.writeText(url);
+    console.info('[camera] link copied', { name, url });
+    showToast(`Посилання для "${name}" скопійовано.`);
+  } catch (_) {
+    prompt(`Посилання для "${name}"`, url);
+  }
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index++;
+  }
+  return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
+}
+
+function formatDate(value) {
+  if (!value) return 'щойно';
+  return new Date(value).toLocaleString('uk-UA', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function esc(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+document.getElementById('uploadBtn').addEventListener('click', () => {
+  document.getElementById('libraryUploadInput').click();
+});
+
+document.getElementById('libraryUploadInput').addEventListener('change', event => {
+  const file = event.target.files?.[0];
+  if (file) uploadLibraryVideo(file);
+  event.target.value = '';
+});
+
+document.getElementById('clearTargetBtn').addEventListener('click', () => {
+  assignTargetCameraId = null;
+  updateAssignBanner();
+  renderCameraTree();
+  renderLibrary();
+});
+
+connectWS();
+</script>
+</body>
+</html>

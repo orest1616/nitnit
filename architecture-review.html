@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture Review & Proposals</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0b0e17;
+  --surface: #13172a;
+  --surface2: #1a1f35;
+  --border: #252d4a;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --accent: #4fc3f7;
+  --green: #4ade80;
+  --red: #f87171;
+  --orange: #fb923c;
+  --purple: #c084fc;
+  --yellow: #fbbf24;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 40px 28px;
+  line-height: 1.6;
+}
+.page { max-width: 1400px; margin: 0 auto; display: grid; gap: 40px; }
+
+h1 { font-size: 1.8rem; font-weight: 800; color: var(--accent); }
+h2 { font-size: 1.2rem; font-weight: 700; color: var(--text); }
+h3 { font-size: 1rem; font-weight: 700; color: var(--accent); }
+.subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+/* ── TABS ── */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tab {
+  padding: 10px 20px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--surface2);
+  color: var(--muted);
+  transition: all 0.15s;
+}
+.tab.active { background: var(--surface); color: var(--text); border-color: var(--accent); }
+.tab-panel {
+  display: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0 12px 12px 12px;
+  padding: 32px;
+  gap: 32px;
+}
+.tab-panel.active { display: grid; }
+
+/* ── DIAGRAM ── */
+.diagram-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 28px;
+  overflow-x: auto;
+}
+.diagram-box .mermaid { display: flex; justify-content: center; }
+.diagram-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+/* ── ISSUES / PROPOSALS ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+.card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+.card h3 { margin-bottom: 12px; }
+.card ul { list-style: none; display: grid; gap: 8px; }
+.card li { font-size: 0.85rem; color: var(--muted); display: flex; gap: 8px; align-items: flex-start; }
+.card li code {
+  color: #7dd3fc;
+  background: rgba(125, 211, 252, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.issue-card { border-left: 3px solid var(--red); }
+.issue-card h3 { color: var(--red); }
+.proposal-card { border-left: 3px solid var(--green); }
+.proposal-card h3 { color: var(--green); }
+.neutral-card { border-left: 3px solid var(--accent); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge.bad  { background: rgba(248,113,113,0.15); color: var(--red); }
+.badge.good { background: rgba(74,222,128,0.15);  color: var(--green); }
+.badge.warn { background: rgba(251,146,60,0.15);  color: var(--orange); }
+.badge.info { background: rgba(79,195,247,0.15);  color: var(--accent); }
+
+/* ── PAGE-BY-PAGE ── */
+.page-review {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.page-review-header {
+  padding: 16px 20px;
+  background: rgba(255,255,255,0.03);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.page-review-header h3 { margin: 0; }
+.page-review-body { padding: 20px; display: grid; gap: 16px; }
+.row-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sub-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.issue-list, .fix-list { display: grid; gap: 6px; }
+.issue-list li, .fix-list li {
+  font-size: 0.82rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.issue-list li { background: rgba(248,113,113,0.08); color: #fca5a5; }
+.fix-list li   { background: rgba(74,222,128,0.08);  color: #86efac; }
+.icon { flex-shrink: 0; }
+
+/* ── COMPARISON TABLE ── */
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(37,45,74,0.6);
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: none; }
+.trow-good { background: rgba(74,222,128,0.04); }
+.trow-bad  { background: rgba(248,113,113,0.04); }
+
+@media (max-width: 900px) {
+  .grid-2, .grid-3, .grid-4, .row-split { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div>
+    <h1>Architecture Review</h1>
+    <p class="subtitle">Аналіз поточної архітектури та пропозиції змін — пройдено по кожній сторінці кожного сервісу</p>
+  </div>
+
+  <!-- TABS -->
+  <div>
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('overview')">Огляд проблем</div>
+      <div class="tab" onclick="showTab('pages')">Всі сторінки</div>
+      <div class="tab" onclick="showTab('current')">Поточна архітектура</div>
+      <div class="tab" onclick="showTab('proposed')">Запропонована архітектура</div>
+      <div class="tab" onclick="showTab('compare')">Порівняння</div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════ TAB: OVERVIEW -->
+    <div id="tab-overview" class="tab-panel active" style="grid-template-columns:1fr;">
+
+      <div class="grid-2">
+        <div>
+          <h2 style="margin-bottom:16px">Критичні проблеми</h2>
+          <div style="display:grid;gap:12px">
+
+            <div class="card issue-card">
+              <h3>Фрагментація UI — 4 різних порти</h3>
+              <ul>
+                <li><code>:8080</code> Головна панель (index.html)</li>
+                <li><code>:8080/viewer</code> Окремий viewer</li>
+                <li><code>:8081</code> Camera-simulator (своя тема)</li>
+                <li><code>:8082</code> Upload-streamer (ще одна тема)</li>
+                <li><code>:8083</code> Stream-tester — взагалі немає UI</li>
+              </ul>
+            </div>
+
+            <div class="card issue-card">
+              <h3>Дублювання сервісів</h3>
+              <ul>
+                <li><code>upload-streamer</code> та <code>camera-simulator</code> роблять одне й те саме: FFmpeg → HLS PUT → api-service/ingest</li>
+                <li>Дві окремі бібліотеки відео (cam_uploads vs upload_videos volumes)</li>
+                <li>Різна логіка restart: cam-sim авто-ретраї, uploader — ні</li>
+              </ul>
+            </div>
+
+            <div class="card issue-card">
+              <h3>Архаїчне оновлення сторінки</h3>
+              <ul>
+                <li>camera-simulator використовує <code>&lt;meta http-equiv="refresh" content="3"&gt;</code></li>
+                <li>Сторінка повністю перезавантажується кожні 3s</li>
+                <li>Немає WebSocket / fetch polling як в main index.html</li>
+              </ul>
+            </div>
+
+            <div class="card issue-card">
+              <h3>Stream-tester без UI</h3>
+              <ul>
+                <li>Цінні дані (латентність, idle alerts) доступні тільки через <code>GET /monitor</code> JSON</li>
+                <li>Потрібно вручну робити curl або запити у браузері</li>
+                <li>Метрики не потрапляють у головний дашборд</li>
+              </ul>
+            </div>
+
+          </div>
+        </div>
+
+        <div>
+          <h2 style="margin-bottom:16px">Менш критичні проблеми</h2>
+          <div style="display:grid;gap:12px">
+
+            <div class="card" style="border-left:3px solid var(--orange)">
+              <h3 style="color:var(--orange)">viewer.html — занадто мінімальний</h3>
+              <ul>
+                <li>Тільки 1 потік одночасно</li>
+                <li>Немає статусу WebSocket / real-time оновлень</li>
+                <li>Немає автоматичного reconnect при розриві</li>
+                <li>Немає посилання назад на головний дашборд</li>
+                <li>Camera chips захардкоджені (camera1..camera8)</li>
+              </ul>
+            </div>
+
+            <div class="card" style="border-left:3px solid var(--orange)">
+              <h3 style="color:var(--orange)">Немає єдиної навігації</h3>
+              <ul>
+                <li>Жодного спільного nav-bar між сервісами</li>
+                <li>Користувач не знає які сервіси взагалі існують</li>
+                <li>Відсутній "health" огляд всіх сервісів в одному місці</li>
+              </ul>
+            </div>
+
+            <div class="card" style="border-left:3px solid var(--orange)">
+              <h3 style="color:var(--orange)">Idle-stop логіка розпорошена</h3>
+              <ul>
+                <li><code>api-service</code> відстежує idle та зупиняє камери</li>
+                <li>Але <code>camera-simulator</code> авто-рестартує їх при виході FFmpeg</li>
+                <li>Логіка зупинки краще жити в camera-simulator (він знає про свої процеси)</li>
+              </ul>
+            </div>
+
+            <div class="card" style="border-left:3px solid var(--purple)">
+              <h3 style="color:var(--purple)">Хороші рішення (залишити)</h3>
+              <ul>
+                <li>WebSocket broadcast для real-time оновлень — відмінно</li>
+                <li>Viewer tracker + idle-stop — розумна економія ресурсів</li>
+                <li>Dual output FFmpeg (RTSP + HLS) — правильно для різних клієнтів</li>
+                <li>In-memory HLS store в api-service — швидко і просто</li>
+                <li>WHEP proxy в api-service — єдина точка входу для браузера</li>
+              </ul>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════ TAB: PAGES -->
+    <div id="tab-pages" class="tab-panel" style="grid-template-columns:1fr;">
+
+      <!-- index.html -->
+      <div class="page-review">
+        <div class="page-review-header">
+          <div>
+            <h3>api-service — index.html</h3>
+            <div style="color:var(--muted);font-size:0.8rem">localhost:8080 · головна панель управління</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge good">WebSocket live</span>
+            <span class="badge good">8 тайлів WebRTC</span>
+            <span class="badge warn">перевантажена функціями</span>
+          </div>
+        </div>
+        <div class="page-review-body">
+          <div class="row-split">
+            <div>
+              <div class="sub-label">Що є зараз</div>
+              <ul class="issue-list">
+                <li><span class="icon">⚠</span>Бібліотека, камери І відеоплитки в одній сторінці — когнітивне навантаження</li>
+                <li><span class="icon">⚠</span>Немає вкладки з статусом camera-simulator (FFmpeg stats: fps, bitrate, frame)</li>
+                <li><span class="icon">⚠</span>Немає системного статусу (яких сервісів немає/є online)</li>
+                <li><span class="icon">⚠</span>Немає latency metrics від stream-tester</li>
+                <li><span class="icon">⚠</span>Workflow-кроки (1-2-3) є, але вони статичні — не показують поточний прогрес</li>
+              </ul>
+            </div>
+            <div>
+              <div class="sub-label">Що я б додав/змінив</div>
+              <ul class="fix-list">
+                <li><span class="icon">✓</span>Додати верхню навігацію з посиланнями на всі сервіси</li>
+                <li><span class="icon">✓</span>Додати таб "FFmpeg Stats" — fps/bitrate/frame для кожної камери в реальному часі</li>
+                <li><span class="icon">✓</span>Додати таб "Система" — ping до camera-simulator, upload-streamer, stream-tester, mediamtx</li>
+                <li><span class="icon">✓</span>Показувати latency alert з stream-tester через WebSocket</li>
+                <li><span class="icon">✓</span>Розділити sidebar на 2 вкладки: "Бібліотека" та "Камери"</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- viewer.html -->
+      <div class="page-review">
+        <div class="page-review-header">
+          <div>
+            <h3>api-service — viewer.html</h3>
+            <div style="color:var(--muted);font-size:0.8rem">localhost:8080/viewer · окремий переглядач</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge warn">1 потік</span>
+            <span class="badge warn">захардкоджені чіпи</span>
+            <span class="badge bad">немає auto-reconnect</span>
+          </div>
+        </div>
+        <div class="page-review-body">
+          <div class="row-split">
+            <div>
+              <div class="sub-label">Що є зараз</div>
+              <ul class="issue-list">
+                <li><span class="icon">⚠</span>Показує тільки 1 камеру — обмежено для моніторингу</li>
+                <li><span class="icon">⚠</span>camera1..camera8 захардкоджені в HTML, не беруться з API</li>
+                <li><span class="icon">⚠</span>Немає WebSocket → не знає коли камера стала active</li>
+                <li><span class="icon">⚠</span>Немає auto-reconnect при обриві WebRTC</li>
+                <li><span class="icon">⚠</span>Немає кнопки "назад" до головного дашборду</li>
+                <li><span class="icon">⚠</span>Статус відображається тільки текстом внизу</li>
+              </ul>
+            </div>
+            <div>
+              <div class="sub-label">Що я б додав/змінив</div>
+              <ul class="fix-list">
+                <li><span class="icon">✓</span>Завантажувати список камер з <code>GET /cameras</code> замість хардкоду</li>
+                <li><span class="icon">✓</span>Додати WebSocket для відстеження active/viewers</li>
+                <li><span class="icon">✓</span>Підтримка до 4 камер одночасно (2x2 grid)</li>
+                <li><span class="icon">✓</span>Auto-reconnect: якщо WebRTC обірвався → retry через 2s</li>
+                <li><span class="icon">✓</span>Показувати поточний протокол (WebRTC / HLS) і latency</li>
+                <li><span class="icon">✓</span>URL-параметр: <code>/viewer?cam=camera1,camera3</code></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- camera-simulator -->
+      <div class="page-review">
+        <div class="page-review-header">
+          <div>
+            <h3>camera-simulator — embedded HTML</h3>
+            <div style="color:var(--muted);font-size:0.8rem">localhost:8081 · дашборд симулятора</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge bad">meta refresh кожні 3s</span>
+            <span class="badge bad">немає контролів</span>
+            <span class="badge warn">тільки таблиця</span>
+          </div>
+        </div>
+        <div class="page-review-body">
+          <div class="row-split">
+            <div>
+              <div class="sub-label">Що є зараз</div>
+              <ul class="issue-list">
+                <li><span class="icon">⚠</span><code>&lt;meta http-equiv="refresh" content="3"&gt;</code> — сторінка миготить при кожному оновленні</li>
+                <li><span class="icon">⚠</span>Немає кнопок start/stop у браузері (тільки JSON API)</li>
+                <li><span class="icon">⚠</span>FFmpeg stats (frame, fps, bitrate) є, але недоступні в головному дашборді</li>
+                <li><span class="icon">⚠</span>Немає відображення поточного source (lavfi theme чи файл)</li>
+                <li><span class="icon">⚠</span>Стилі не відповідають головному дашборду (різні шрифти/кольори)</li>
+              </ul>
+            </div>
+            <div>
+              <div class="sub-label">Що я б змінив</div>
+              <ul class="fix-list">
+                <li><span class="icon">✓</span>Замінити meta-refresh на <code>setInterval(fetchStats, 2000)</code></li>
+                <li><span class="icon">✓</span>Додати кнопки Start/Stop/Clear для кожної камери прямо в таблиці</li>
+                <li><span class="icon">✓</span>Прокидати FFmpeg stats через WebSocket api-service → браузер</li>
+                <li><span class="icon">✓</span>Вирівняти стилі з головним дашбордом (або показувати прямо в ньому)</li>
+                <li><span class="icon">✓</span>Показувати source (lavfi theme name чи ім'я файлу) у таблиці</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- upload-streamer -->
+      <div class="page-review">
+        <div class="page-review-header">
+          <div>
+            <h3>upload-streamer — embedded HTML</h3>
+            <div style="color:var(--muted);font-size:0.8rem">localhost:8082 · завантаження відео</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge good">хороший UX upload</span>
+            <span class="badge bad">дублює camera-simulator</span>
+            <span class="badge warn">ізольований</span>
+          </div>
+        </div>
+        <div class="page-review-body">
+          <div class="row-split">
+            <div>
+              <div class="sub-label">Що є зараз</div>
+              <ul class="issue-list">
+                <li><span class="icon">⚠</span>Функціонально дублює camera-simulator: FFmpeg + HLS PUT до api-service</li>
+                <li><span class="icon">⚠</span>Окремий volume для відео (upload_videos vs cam_uploads)</li>
+                <li><span class="icon">⚠</span>Тільки 1 активний стрім одночасно</li>
+                <li><span class="icon">⚠</span>Стрім іде в api-service але не пов'язаний з жодною камерою в дашборді</li>
+                <li><span class="icon">⚠</span>Немає навігації до головного дашборду</li>
+              </ul>
+            </div>
+            <div>
+              <div class="sub-label">Що я б змінив</div>
+              <ul class="fix-list">
+                <li><span class="icon">✓</span><strong>Об'єднати з camera-simulator</strong> — прибрати окремий сервіс</li>
+                <li><span class="icon">✓</span>Або інтегрувати upload UI прямо в головний дашборд (вже є кнопка "Завантажити")</li>
+                <li><span class="icon">✓</span>Якщо залишати окремо — додати вибір "до якої камери" прямо при завантаженні</li>
+                <li><span class="icon">✓</span>Єдиний volume для всіх відео</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- stream-tester -->
+      <div class="page-review">
+        <div class="page-review-header">
+          <div>
+            <h3>stream-tester — без HTML UI</h3>
+            <div style="color:var(--muted);font-size:0.8rem">localhost:8083 · тільки JSON API</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge bad">нема UI взагалі</span>
+            <span class="badge good">корисна логіка</span>
+            <span class="badge warn">метрики приховані</span>
+          </div>
+        </div>
+        <div class="page-review-body">
+          <div class="row-split">
+            <div>
+              <div class="sub-label">Що є зараз</div>
+              <ul class="issue-list">
+                <li><span class="icon">⚠</span>Немає жодного HTML — тільки <code>GET /monitor</code>, <code>GET /test/latency</code>, <code>GET /health</code></li>
+                <li><span class="icon">⚠</span>Idle stream alerts логуються в stdout але не відображаються ніде в UI</li>
+                <li><span class="icon">⚠</span>Latency test запускається вручну або тільки через curl</li>
+                <li><span class="icon">⚠</span>Немає історії тестів — тільки поточний результат</li>
+              </ul>
+            </div>
+            <div>
+              <div class="sub-label">Що я б додав</div>
+              <ul class="fix-list">
+                <li><span class="icon">✓</span>Додати <code>GET /</code> — HTML дашборд з live результатами</li>
+                <li><span class="icon">✓</span>Показувати idle alerts в реальному часі (fetch polling кожні 5s)</li>
+                <li><span class="icon">✓</span>Кнопки "Запустити latency test" для кожної камери</li>
+                <li><span class="icon">✓</span>Або: прокидати alerts через api-service WebSocket до головного дашборду</li>
+                <li><span class="icon">✓</span>Зберігати останні N результатів latency для графіку</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════ TAB: CURRENT -->
+    <div id="tab-current" class="tab-panel" style="grid-template-columns:1fr;">
+
+      <div class="diagram-box">
+        <div class="diagram-title">Поточна архітектура — як є зараз</div>
+        <div class="mermaid">
+flowchart TB
+    classDef browser  fill:#1e3a5f,stroke:#4fc3f7,color:#e2e8f0
+    classDef apiSvc   fill:#1a3a2a,stroke:#4ade80,color:#e2e8f0
+    classDef camSim   fill:#3a2a1a,stroke:#fb923c,color:#e2e8f0
+    classDef mtxSvc   fill:#2d1a3a,stroke:#c084fc,color:#e2e8f0
+    classDef uploader fill:#1a2a3a,stroke:#60a5fa,color:#e2e8f0
+    classDef tester   fill:#3a1a1a,stroke:#f87171,color:#e2e8f0
+    classDef problem  fill:#3a1a1a,stroke:#f87171,stroke-dasharray:5 5,color:#fca5a5
+
+    subgraph BROWSER["Браузер"]
+        B1["index.html :8080\n(WebSocket + WebRTC + HLS)"]
+        B2["viewer.html :8080/viewer\n(1 stream, no reconnect)"]
+    end
+
+    subgraph API["api-service :8080"]
+        A1["REST API + WebSocket"]
+        A2["HLS Ingest Store"]
+        A3["WHEP Proxy"]
+        A4["Background pollers"]
+    end
+
+    subgraph CAMSIM["camera-simulator :8081\n(meta-refresh dashboard)"]
+        C1["FFmpeg × 8 cameras\n(RTSP + HLS dual output)"]
+        C2["Video Library"]
+    end
+
+    subgraph MTX["mediamtx :8554/:8889/:9997"]
+        M1["RTSP → WebRTC"]
+    end
+
+    subgraph UPLOAD["upload-streamer :8082\n(duplicate service!)"]
+        U1["FFmpeg\n(same as cam-sim)"]
+    end
+
+    subgraph TESTER["stream-tester :8083\n(NO HTML UI)"]
+        T1["Latency + Idle Monitor\n(JSON only)"]
+    end
+
+    B1 <-->|WS + REST| A1
+    B2 -->|WebRTC WHEP| A3
+    A1 <-->|start/stop/sync| CAMSIM
+    C1 -->|HLS PUT| A2
+    C1 -->|RTSP| MTX
+    A3 -->|proxy| MTX
+    U1 -->|HLS PUT same path!| A2
+    T1 -->|GET /cameras /streams| A1
+
+    P1["Problem: meta refresh\nevery 3s"]:::problem
+    P2["Problem: no UI\nlatency hidden"]:::problem
+    P3["Problem: same function\nas camera-simulator"]:::problem
+
+    CAMSIM -.->|has| P1
+    TESTER -.->|has| P2
+    UPLOAD -.->|has| P3
+
+    class BROWSER browser
+    class API,A1,A2,A3,A4 apiSvc
+    class CAMSIM,C1,C2 camSim
+    class MTX,M1 mtxSvc
+    class UPLOAD,U1 uploader
+    class TESTER,T1 tester
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════ TAB: PROPOSED -->
+    <div id="tab-proposed" class="tab-panel" style="grid-template-columns:1fr;">
+
+      <div class="diagram-box">
+        <div class="diagram-title">Запропонована архітектура — спрощена та інформативна</div>
+        <div class="mermaid">
+flowchart TB
+    classDef browser  fill:#1e3a5f,stroke:#4fc3f7,color:#e2e8f0
+    classDef apiSvc   fill:#1a3a2a,stroke:#4ade80,color:#e2e8f0
+    classDef camSim   fill:#3a2a1a,stroke:#fb923c,color:#e2e8f0
+    classDef mtxSvc   fill:#2d1a3a,stroke:#c084fc,color:#e2e8f0
+    classDef removed  fill:#2a1515,stroke:#f87171,stroke-dasharray:5 5,color:#fca5a5
+    classDef added    fill:#0f2a1a,stroke:#4ade80,stroke-dasharray:3 3,color:#86efac
+
+    subgraph BROWSER["Браузер — єдина точка входу :8080"]
+        direction LR
+        TAB1["index.html (головна)\nБібліотека + Камери + Тайли\n+ FFmpeg Stats tab NEW\n+ System Health tab NEW"]
+        TAB2["viewer.html (переглядач)\nдо 4 камер одночасно NEW\nauto-reconnect NEW\nWebSocket live NEW"]
+    end
+
+    subgraph API["api-service :8080 — розширений"]
+        A1["REST API + WebSocket"]
+        A2["HLS Ingest Store"]
+        A3["WHEP Proxy"]
+        A4["Background pollers"]
+        A5["WS broadcast: NEW\n+ ffmpeg_stats event\n+ idle_alert event\n+ service_health event"]
+    end
+
+    subgraph CAMSIM["camera-simulator :8081 — розширений"]
+        C1["FFmpeg × 8 cameras"]
+        C2["Video Library\n(єдина для всіх)"]
+        C3["NEW: /upload-and-stream\nаналог upload-streamer"]
+        C4["NEW: fetch polling dashboard\n(без meta-refresh)"]
+    end
+
+    subgraph MTX["mediamtx :8554/:8889/:9997"]
+        M1["RTSP → WebRTC WHEP"]
+    end
+
+    REMOVED["upload-streamer :8082\nВИДАЛЕНО — функції\nперенесені в cam-sim"]:::removed
+
+    subgraph TESTER["stream-tester :8083 — з UI"]
+        T1["Latency + Idle Monitor"]
+        T2["NEW: HTML dashboard /\nlive latency + alerts"]
+        T3["NEW: push alerts to\napi-service → WS"]
+    end
+
+    %% Main flows
+    BROWSER <-->|"WebSocket: init, camera_updated\nffmpeg_stats, idle_alert NEW"| A1
+    BROWSER -->|"REST: rooms, cameras\nlibrary, watch, assign"| A1
+    BROWSER -->|"POST /whep/* (SDP)"| A3
+    BROWSER <-.->|"WebRTC media ICE :8189"| MTX
+
+    A1 <-->|"start/stop/assign/clear\nGET /cameras (sync 4s)"| CAMSIM
+    C1 -->|"HLS PUT /ingest/*"| A2
+    C1 -->|"RTSP publish"| MTX
+    A3 -->|"proxy SDP"| MTX
+    A4 -->|"GET /v3/paths/list (3s)"| MTX
+
+    T1 -->|"GET /cameras /streams"| A1
+    T3 -->|"POST /internal/alert NEW"| A5
+
+    class BROWSER browser
+    class API,A1,A2,A3,A4,A5 apiSvc
+    class CAMSIM,C1,C2,C3,C4 camSim
+    class MTX,M1 mtxSvc
+    class TESTER,T1,T2,T3 tester
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card proposal-card">
+          <h3>1. Видалити upload-streamer</h3>
+          <ul>
+            <li>Перенести <code>POST /upload-and-stream</code> в camera-simulator</li>
+            <li>Об'єднати volumes в один (<code>cam_uploads</code>)</li>
+            <li>Зберегти FFmpeg логіку — вона вже там є</li>
+            <li>Прибрати 1 сервіс, 1 Docker container, 1 порт</li>
+          </ul>
+        </div>
+        <div class="card proposal-card">
+          <h3>2. camera-simulator dashboard</h3>
+          <ul>
+            <li>Замінити <code>&lt;meta refresh&gt;</code> на <code>setInterval(fetch, 2s)</code></li>
+            <li>Додати кнопки Start/Stop/Clear прямо в таблиці</li>
+            <li>Показувати source: lavfi theme name або ім'я файлу</li>
+            <li>Вирівняти стиль з головним дашбордом</li>
+          </ul>
+        </div>
+        <div class="card proposal-card">
+          <h3>3. Stream-tester HTML UI</h3>
+          <ul>
+            <li>Додати <code>GET /</code> — HTML дашборд</li>
+            <li>Live таблиця latency по кожній камері</li>
+            <li>Idle alerts з автоматичним оновленням</li>
+            <li>АБО: прокидати alerts через api-service WebSocket</li>
+          </ul>
+        </div>
+        <div class="card proposal-card">
+          <h3>4. Розширити WebSocket events</h3>
+          <ul>
+            <li>Нова подія <code>ffmpeg_stats</code> — fps/bitrate/frame</li>
+            <li>Нова подія <code>idle_alert</code> — від stream-tester</li>
+            <li>Нова подія <code>service_health</code> — статус сервісів</li>
+            <li>Все через єдиний WS на :8080/ws</li>
+          </ul>
+        </div>
+        <div class="card proposal-card">
+          <h3>5. Viewer.html — покращення</h3>
+          <ul>
+            <li>Підтримка 1–4 камер (2×2 grid)</li>
+            <li>Камери з <code>GET /cameras</code>, не хардкод</li>
+            <li>WebSocket → auto-reconnect при розриві</li>
+            <li>URL params: <code>?cam=camera1,camera3</code></li>
+          </ul>
+        </div>
+        <div class="card proposal-card">
+          <h3>6. Єдина навігація</h3>
+          <ul>
+            <li>Спільний nav-bar: Головна / Viewer / Cam-Sim / Tester</li>
+            <li>Або зробити camera-sim/tester iframe-панелі в головному дашборді</li>
+            <li>Health badges: кожен сервіс green/red/orange</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════ TAB: COMPARE -->
+    <div id="tab-compare" class="tab-panel" style="grid-template-columns:1fr;">
+
+      <h2 style="margin-bottom:20px">Порівняльна таблиця: зараз vs запропоновано</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Аспект</th>
+            <th>Зараз</th>
+            <th>Пропозиція</th>
+            <th>Пріоритет</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="trow-bad">
+            <td><strong>camera-simulator UI</strong></td>
+            <td><span class="badge bad">meta-refresh кожні 3s</span><br><span style="color:var(--muted);font-size:0.8rem">сторінка миготить, немає контролів</span></td>
+            <td><span class="badge good">fetch polling + кнопки Start/Stop</span></td>
+            <td><span class="badge info">Середній</span></td>
+          </tr>
+          <tr class="trow-bad">
+            <td><strong>upload-streamer</strong></td>
+            <td><span class="badge bad">окремий сервіс-дублікат :8082</span><br><span style="color:var(--muted);font-size:0.8rem">та сама логіка що в camera-simulator</span></td>
+            <td><span class="badge good">об'єднати з camera-simulator</span></td>
+            <td><span class="badge warn">Низький (breaking change)</span></td>
+          </tr>
+          <tr class="trow-bad">
+            <td><strong>stream-tester UI</strong></td>
+            <td><span class="badge bad">немає жодного HTML</span><br><span style="color:var(--muted);font-size:0.8rem">тільки JSON API</span></td>
+            <td><span class="badge good">HTML дашборд або WS events до :8080</span></td>
+            <td><span class="badge info">Середній</span></td>
+          </tr>
+          <tr class="trow-bad">
+            <td><strong>viewer.html</strong></td>
+            <td><span class="badge warn">1 камера, захардкоджений список</span></td>
+            <td><span class="badge good">до 4 камер, з API, auto-reconnect</span></td>
+            <td><span class="badge info">Середній</span></td>
+          </tr>
+          <tr class="trow-bad">
+            <td><strong>FFmpeg stats в UI</strong></td>
+            <td><span class="badge bad">тільки в camera-simulator :8081</span><br><span style="color:var(--muted);font-size:0.8rem">недоступно в головному дашборді</span></td>
+            <td><span class="badge good">WS event ffmpeg_stats → тайл або вкладка</span></td>
+            <td><span class="badge info">Середній</span></td>
+          </tr>
+          <tr class="trow-bad">
+            <td><strong>Навігація між сервісами</strong></td>
+            <td><span class="badge bad">немає — треба знати 4 порти</span></td>
+            <td><span class="badge good">єдиний nav-bar з health badges</span></td>
+            <td><span class="badge warn">Низький</span></td>
+          </tr>
+          <tr>
+            <td><strong>WebSocket events</strong></td>
+            <td><span class="badge good">init, camera_updated — відмінно</span></td>
+            <td><span class="badge good">+ ffmpeg_stats, idle_alert, service_health</span></td>
+            <td><span class="badge info">Середній</span></td>
+          </tr>
+          <tr>
+            <td><strong>Dual FFmpeg output (RTSP+HLS)</strong></td>
+            <td><span class="badge good">правильне рішення — залишити</span></td>
+            <td><span class="badge good">без змін</span></td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td><strong>WHEP proxy в api-service</strong></td>
+            <td><span class="badge good">єдина точка входу — відмінно</span></td>
+            <td><span class="badge good">без змін</span></td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td><strong>In-memory HLS store</strong></td>
+            <td><span class="badge good">швидко і просто — залишити</span></td>
+            <td><span class="badge good">без змін</span></td>
+            <td>—</td>
+          </tr>
+          <tr>
+            <td><strong>Idle-stop механізм</strong></td>
+            <td><span class="badge warn">логіка в api-service, але cam-sim авто-рестартує</span></td>
+            <td><span class="badge good">перенести idle-stop в camera-simulator</span></td>
+            <td><span class="badge warn">Низький</span></td>
+          </tr>
+          <tr>
+            <td><strong>Кількість сервісів</strong></td>
+            <td>5 сервісів (mediamtx + 4 Go)</td>
+            <td>4 сервіси (mediamtx + 3 Go)</td>
+            <td><span class="badge warn">Низький</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="margin-top:24px;padding:20px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+        <h3 style="margin-bottom:12px;color:var(--yellow)">Висновок: що точно варто зробити</h3>
+        <div class="grid-2">
+          <div>
+            <div class="sub-label">Висока цінність / мала складність</div>
+            <ul class="fix-list">
+              <li><span class="icon">✓</span>camera-simulator: замінити meta-refresh на JS fetch polling</li>
+              <li><span class="icon">✓</span>stream-tester: додати простий HTML дашборд</li>
+              <li><span class="icon">✓</span>viewer.html: завантажувати камери з API, не хардкодити</li>
+              <li><span class="icon">✓</span>api-service: новий WS event <code>ffmpeg_stats</code> з даними від cam-sim</li>
+            </ul>
+          </div>
+          <div>
+            <div class="sub-label">Середня цінність / більша складність</div>
+            <ul class="issue-list">
+              <li><span class="icon">~</span>Об'єднати upload-streamer в camera-simulator (breaking change для users)</li>
+              <li><span class="icon">~</span>Перенести idle-stop в camera-simulator (рефактор)</li>
+              <li><span class="icon">~</span>Viewer.html: підтримка 4 камер + auto-reconnect</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div><!-- end tabs wrapper -->
+
+</div><!-- end page -->
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    flowchart: { curve: 'basis', nodeSpacing: 35, rankSpacing: 55 },
+    themeVariables: {
+      primaryColor: '#1e3a5f',
+      primaryTextColor: '#e2e8f0',
+      primaryBorderColor: '#4fc3f7',
+      lineColor: '#475569',
+      secondaryColor: '#1a2a3a',
+      tertiaryColor: '#1a1f2e',
+      edgeLabelBackground: '#13172a',
+      fontSize: '13px',
+    }
+  });
+
+  function showTab(name) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      const names = ['overview','pages','current','proposed','compare'];
+      t.classList.toggle('active', names[i] === name);
+    });
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    const panel = document.getElementById('tab-' + name);
+    if (panel) panel.classList.add('active');
+  }
+</script>
+</body>
+</html>

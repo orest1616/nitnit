@@ -1,0 +1,119 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: mediamtx
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "8554:8554"       # RTSP (cameras publish here)
+      - "8889:8889"       # WebRTC WHEP (browsers subscribe here)
+      - "8888:8888"       # HLS fallback
+      - "8189:8189/udp"   # ICE UDP mux for WebRTC
+      - "9997:9997"       # MediaMTX HTTP API
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    networks:
+      - streaming
+
+  camera-simulator:
+    build:
+      context: ./camera-simulator
+    container_name: camera-simulator
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - api-service
+      - mediamtx
+    environment:
+      STREAM_INGEST_URL: http://api-service:8080
+      RTSP_PUBLISH_URL: rtsp://mediamtx:8554
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - cam_uploads:/app/uploads
+    ports:
+      - "8081:8081"
+    networks:
+      - streaming
+
+  api-service:
+    build:
+      context: ./api-service
+    container_name: api-service
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - mediamtx
+    environment:
+      CAMERA_SIMULATOR_URL: http://camera-simulator:8081
+      MEDIAMTX_API_URL: http://mediamtx:9997
+      MEDIAMTX_WHEP_URL: http://mediamtx:8889
+      VIEWER_TTL_SECONDS: "12"
+      IDLE_STOP_SECONDS: "20"
+    ports:
+      - "8080:8080"
+    networks:
+      - streaming
+
+  upload-streamer:
+    build:
+      context: ./upload-streamer
+    container_name: upload-streamer
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - api-service
+    environment:
+      STREAM_INGEST_URL: http://api-service:8080
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - upload_videos:/app/uploads
+    ports:
+      - "8082:8082"
+    networks:
+      - streaming
+
+  stream-tester:
+    build:
+      context: ./stream-tester
+    container_name: stream-tester
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      - api-service
+    environment:
+      API_SERVICE_URL: http://api-service:8080
+      MONITOR_INTERVAL: 5s
+      PLAYLIST_TIMEOUT: 45s
+      HLS_POLL_INTERVAL: 400ms
+    ports:
+      - "8083:8083"
+    networks:
+      - streaming
+
+networks:
+  streaming:
+    driver: bridge
+
+volumes:
+  cam_uploads:    # camera-simulator uploaded videos
+  upload_videos:  # upload-streamer uploaded videos

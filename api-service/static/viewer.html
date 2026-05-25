@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Viewer</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  background: linear-gradient(180deg, #0d1117 0%, #101826 100%);
+  color: #eef3f8;
+  padding: 28px;
+}
+.shell {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+h1 {
+  font-size: 34px;
+  margin-bottom: 10px;
+}
+p {
+  color: #97a8bb;
+  line-height: 1.5;
+}
+.toolbar {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+}
+input {
+  width: 100%;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.06);
+  color: #eef3f8;
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-size: 14px;
+}
+button {
+  border: none;
+  border-radius: 16px;
+  padding: 14px 18px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.primary  { background: #4fa3ff; color: #08111d; }
+.secondary { background: rgba(255,255,255,0.08); color: #eef3f8; }
+.stage {
+  margin-top: 20px;
+  background: #000;
+  border-radius: 28px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.12);
+  aspect-ratio: 16 / 9;
+  position: relative;
+}
+video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  background: #000;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  background: rgba(4, 8, 12, 0.42);
+  color: #c7d3df;
+}
+.overlay.hidden { display: none; }
+.status {
+  margin-top: 16px;
+  color: #97a8bb;
+  font-size: 13px;
+}
+.examples {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  color: #dbe6f0;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  body { padding: 16px; }
+  .toolbar { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <h1>Окремий viewer</h1>
+  <p>Перегляд по <strong>WebRTC</strong> (низька затримка). Можна вставити <code style="color:#4fa3ff">camera1</code> або HLS-URL як запасний варіант.</p>
+
+  <div class="toolbar">
+    <input id="urlInput" type="text" placeholder="camera1 або /hls/camera1/index.m3u8">
+    <button class="primary"    id="playBtn">Запустити</button>
+    <button class="secondary"  id="stopBtn">Зупинити</button>
+  </div>
+
+  <div class="examples">
+    <div class="chip" data-path="camera1">camera1</div>
+    <div class="chip" data-path="camera2">camera2</div>
+    <div class="chip" data-path="camera3">camera3</div>
+    <div class="chip" data-path="camera4">camera4</div>
+    <div class="chip" data-path="camera5">camera5</div>
+    <div class="chip" data-path="camera6">camera6</div>
+    <div class="chip" data-path="camera7">camera7</div>
+    <div class="chip" data-path="camera8">camera8</div>
+  </div>
+
+  <div class="stage">
+    <video id="video" autoplay muted playsinline controls></video>
+    <div class="overlay" id="overlay">
+      <div>
+        <div style="font-size:18px;font-weight:700;margin-bottom:8px">Відео ще не підключене</div>
+        <div>Обери camera1…camera8 або встав шлях і натисни «Запустити».</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status">Очікування посилання…</div>
+</div>
+
+<script>
+// Native HLS is supported by Safari and iOS.
+// For Chrome / Firefox we use the browser's MSE capabilities via a small
+// inline HLS-over-fetch loop — no external library required.
+
+const API = window.location.origin;
+const WHEP_API = API + '/whep';
+let playerController = null;
+
+function streamPathFromInput(raw) {
+  const v = raw.trim();
+  const m = v.match(/\/hls\/([^/]+)\//) || v.match(/^(camera\d+)$/);
+  return m ? m[1] : v.replace(/^\//, '').split('/')[0];
+}
+
+function camIdFromStreamPath(path) {
+  const n = path.replace(/^camera/, '');
+  return 'cam' + n;
+}
+
+function waitIce(pc, ms = 4000) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise(resolve => {
+    const tick = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', tick); resolve(); } };
+    pc.addEventListener('icegatheringstatechange', tick);
+    setTimeout(resolve, ms);
+  });
+}
+
+async function connectWHEP(streamPath, videoEl) {
+  await fetch(`${API}/cameras/${camIdFromStreamPath(streamPath)}/watch`, { method: 'POST' });
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  let resourceURL = null;
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+  pc.ontrack = ev => {
+    videoEl.srcObject = ev.streams[0] || new MediaStream([ev.track]);
+    videoEl.play().catch(() => {});
+  };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitIce(pc);
+  const res = await fetch(`${WHEP_API}/${streamPath}/whep`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/sdp' },
+    body: pc.localDescription.sdp
+  });
+  if (!res.ok) throw new Error(`WHEP ${res.status}`);
+  const answer = await res.text();
+  let loc = res.headers.get('Location');
+  if (loc?.startsWith('/')) loc = API + loc;
+  resourceURL = loc;
+  await pc.setRemoteDescription({ type: 'answer', sdp: answer });
+  const touch = setInterval(() => {
+    fetch(`${API}/streams/${streamPath}/touch`, { method: 'POST' }).catch(() => {});
+  }, 4000);
+  fetch(`${API}/streams/${streamPath}/touch`, { method: 'POST' }).catch(() => {});
+  return {
+    stop: () => {
+      clearInterval(touch);
+      if (resourceURL) fetch(resourceURL, { method: 'DELETE' }).catch(() => {});
+      pc.close();
+      videoEl.srcObject = null;
+    }
+  };
+}
+
+// ── Simple MSE-based HLS player (fallback) ─────────────────────────────────
+// Loads the m3u8 playlist, parses segment URIs, and feeds them into a
+// MediaSource via SourceBuffer.  Handles the live-append-list playlist style
+// that FFmpeg produces (new segments appended, old ones removed).
+
+async function connectHLS(playlistURL, videoEl) {
+  if (!window.MediaSource) {
+    // Fallback: direct src assignment (works on Safari with native HLS)
+    videoEl.src = playlistURL;
+    return { stop: () => { videoEl.src = ''; } };
+  }
+
+  let stopped = false;
+  const ms = new MediaSource();
+  videoEl.src = URL.createObjectURL(ms);
+
+  await new Promise(resolve => ms.addEventListener('sourceopen', resolve, { once: true }));
+
+  const sb = ms.addSourceBuffer('video/mp2t');
+
+  const seenSegments = new Set();
+  let busy = false;
+  const queue = [];
+
+  async function appendSegment(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`segment ${res.status}`);
+    const buf = await res.arrayBuffer();
+    await new Promise((ok, fail) => {
+      sb.addEventListener('updateend', ok, { once: true });
+      sb.addEventListener('error',     fail, { once: true });
+      sb.appendBuffer(buf);
+    });
+  }
+
+  async function drainQueue() {
+    if (busy) return;
+    busy = true;
+    while (queue.length) {
+      const url = queue.shift();
+      try { await appendSegment(url); } catch(e) { console.warn('segment error', e); }
+    }
+    busy = false;
+  }
+
+  async function pollPlaylist() {
+    while (!stopped) {
+      try {
+        const res = await fetch(playlistURL, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`playlist ${res.status}`);
+        const text = await res.text();
+        const base = playlistURL.substring(0, playlistURL.lastIndexOf('/') + 1);
+        for (const line of text.split('\n')) {
+          const seg = line.trim();
+          if (!seg || seg.startsWith('#')) continue;
+          const url = seg.startsWith('http') ? seg : base + seg;
+          if (!seenSegments.has(url)) {
+            seenSegments.add(url);
+            queue.push(url);
+            drainQueue();
+          }
+        }
+      } catch (e) {
+        console.warn('playlist poll error', e);
+      }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+
+  pollPlaylist();
+  return { stop: () => { stopped = true; videoEl.src = ''; } };
+}
+
+// ── UI ──────────────────────────────────────────────────────────────────────
+
+function setStatus(msg) {
+  document.getElementById('status').textContent = msg;
+}
+
+function stopPlayback() {
+  if (playerController) {
+    playerController.stop();
+    playerController = null;
+  }
+  const video = document.getElementById('video');
+  video.pause();
+  video.src = '';
+  video.srcObject = null;
+  document.getElementById('overlay').classList.remove('hidden');
+  setStatus('Трансляцію зупинено.');
+}
+
+async function startPlayback() {
+  const raw = document.getElementById('urlInput').value.trim();
+  if (!raw) { setStatus('Спочатку встав camera1 або посилання.'); return; }
+
+  stopPlayback();
+  const video = document.getElementById('video');
+  const streamPath = streamPathFromInput(raw);
+  const isHLS = raw.includes('.m3u8') || raw.includes('/hls/');
+
+  setStatus(isHLS ? `HLS: ${raw} …` : `WebRTC: ${streamPath} …`);
+  try {
+    if (!isHLS) {
+      playerController = await connectWHEP(streamPath, video);
+      document.getElementById('overlay').classList.add('hidden');
+      setStatus(`WebRTC підключено (${streamPath})`);
+      return;
+    }
+    const hlsURL = raw.startsWith('http') ? raw : (raw.startsWith('/') ? API + raw : `${API}/hls/${streamPath}/index.m3u8`);
+    playerController = await connectHLS(hlsURL, video);
+    document.getElementById('overlay').classList.add('hidden');
+    setStatus(`HLS підключено: ${hlsURL}`);
+  } catch (err) {
+    if (!isHLS) {
+      try {
+        const hlsURL = `${API}/hls/${streamPath}/index.m3u8`;
+        setStatus(`WebRTC не вийшов, пробуємо HLS…`);
+        playerController = await connectHLS(hlsURL, video);
+        document.getElementById('overlay').classList.add('hidden');
+        setStatus(`HLS (fallback): ${hlsURL}`);
+        return;
+      } catch (_) {}
+    }
+    setStatus(`Помилка: ${err.message}`);
+  }
+}
+
+document.getElementById('playBtn').addEventListener('click', startPlayback);
+document.getElementById('stopBtn').addEventListener('click', stopPlayback);
+
+document.querySelectorAll('[data-path]').forEach(el => {
+  el.addEventListener('click', () => {
+    document.getElementById('urlInput').value = el.dataset.path;
+    startPlayback();
+  });
+});
+</script>
+</body>
+</html>

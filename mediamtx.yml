@@ -1,0 +1,57 @@
+logLevel: info
+logDestinations: [stdout]
+
+###############################################
+# Auth — allow unauthenticated access to everything
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: api
+      - action: publish
+      - action: read
+      - action: playback
+
+###############################################
+# RTSP — cameras publish streams here
+rtsp: yes
+rtspAddress: :8554
+
+###############################################
+# WebRTC — browsers receive streams via WHEP
+webrtc: yes
+webrtcAddress: :8889
+# Allow browser CORS requests
+webrtcAllowOrigin: '*'
+# Expose host address so browser ICE candidates resolve through Docker port binding
+webrtcAdditionalHosts: [127.0.0.1]
+# Fixed UDP port for ICE media traffic (mapped in docker-compose)
+webrtcICEUDPMuxAddress: :8189
+
+###############################################
+# HLS — optional fallback for Safari
+hls: yes
+hlsAddress: :8888
+hlsAllowOrigin: '*'
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+
+###############################################
+# HTTP API — polled by api-service to get reader counts
+api: yes
+apiAddress: :9997
+
+###############################################
+# Path defaults — no auth, allow publishers and readers
+pathDefaults:
+  overridePublisher: yes
+  maxReaders: 0
+
+###############################################
+# Paths — "all_others" is the wildcard that allows ANY path name.
+# Without this section MediaMTX rejects unknown paths with 400.
+paths:
+  all_others:

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Streaming Architecture Diagram</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 32px 24px;
+  }
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #4fc3f7;
+    margin-bottom: 6px;
+  }
+  p.sub {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-bottom: 32px;
+  }
+  .diagram-wrap {
+    background: #1a1f2e;
+    border: 1px solid #2a3042;
+    border-radius: 16px;
+    padding: 32px;
+    overflow-x: auto;
+  }
+  .mermaid {
+    display: flex;
+    justify-content: center;
+  }
+  .legend {
+    margin-top: 32px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .legend-card {
+    background: #1a1f2e;
+    border: 1px solid #2a3042;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .legend-card h3 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #4fc3f7;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+  .legend-card ul {
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+  .legend-card li {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .legend-card li code {
+    color: #7dd3fc;
+    background: rgba(125, 211, 252, 0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .tag.port { background: #1e3a5f; color: #7dd3fc; }
+  .tag.proto { background: #1e3d2a; color: #6ee7b7; }
+</style>
+</head>
+<body>
+
+<h1>Streaming Services — Architecture Diagram</h1>
+<p class="sub">Як всі сервіси комунікують між собою (порти, протоколи, ендпоінти)</p>
+
+<div class="diagram-wrap">
+  <div class="mermaid">
+flowchart TB
+    classDef browser fill:#1e3a5f,stroke:#4fc3f7,color:#e2e8f0
+    classDef apiSvc fill:#1a3a2a,stroke:#4ade80,color:#e2e8f0
+    classDef camSim fill:#3a2a1a,stroke:#fb923c,color:#e2e8f0
+    classDef mtxSvc fill:#2d1a3a,stroke:#c084fc,color:#e2e8f0
+    classDef uploader fill:#1a2a3a,stroke:#60a5fa,color:#e2e8f0
+    classDef tester fill:#3a1a1a,stroke:#f87171,color:#e2e8f0
+
+    subgraph BROWSER["Браузер — index.html / viewer.html"]
+        direction TB
+        UI["UI Dashboard\nWebSocket client"]
+        WHEPClient["WHEPPlayer\nWebRTC WHEP"]
+        HLSFallback["HLSPlayer\nfallback via MediaSource API"]
+    end
+
+    subgraph API["api-service  :8080"]
+        direction TB
+        API_REST["REST API\n/rooms  /cameras  /library\n/streams  /config  /debug"]
+        API_WS["WebSocket /ws\nbroadcast: init, camera_updated"]
+        API_INGEST["HLS Ingest Store\nPUT/DELETE /ingest/{path}/{file}"]
+        API_HLS["HLS Serve\nGET /hls/{path}/*.m3u8 + *.ts"]
+        API_WHEP["WHEP Proxy\nPOST /whep/* → mediamtx:8889"]
+        API_POLL["Background Pollers\nMediaMTX every 3s\nCam-sim sync every 4s\nIdle-stop monitor"]
+    end
+
+    subgraph CAMSIM["camera-simulator  :8081"]
+        direction TB
+        SIM_API["REST API\n/cameras  /library\n/cameras/{id}/start|stop|assign|clear|transport"]
+        SIM_FFMPEG["FFmpeg processes\n(one per active camera)\nlavfi themes OR uploaded video"]
+        SIM_LIB["Video Library\n(uploaded MP4/MKV files)"]
+    end
+
+    subgraph MTX["mediamtx"]
+        direction LR
+        MTX_RTSP["RTSP\n:8554"]
+        MTX_WHEP["WebRTC WHEP\n:8889"]
+        MTX_HLS["HLS fallback\n:8888"]
+        MTX_API["HTTP API\n:9997"]
+        MTX_ICE["ICE UDP mux\n:8189/udp"]
+    end
+
+    subgraph UPLOADER["upload-streamer  :8082"]
+        direction TB
+        UP_API["REST API\n/upload  /stop  /status"]
+        UP_FFMPEG["FFmpeg process\n(uploaded video → HLS push)"]
+    end
+
+    subgraph TESTER["stream-tester  :8083"]
+        direction TB
+        TST_MON["Idle Monitor\nevery 5s"]
+        TST_LAT["Latency Tester\n/test/latency"]
+        TST_MON_EP["/monitor endpoint"]
+    end
+
+    %% ── Browser → api-service ──────────────────────────────
+    UI -->|"GET /rooms\nGET /cameras\nGET /library\nGET /config"| API_REST
+    UI -->|"POST /cameras/{id}/watch\nPOST /cameras/{id}/assign\nPOST /cameras/{id}/clear\nPOST /cameras/{id}/transport\nPOST /library"| API_REST
+    UI <-->|"WebSocket ws://…/ws\ninit → all cameras state\ncamera_updated → patch"| API_WS
+    HLSFallback -->|"GET /hls/{path}/index.m3u8\nGET /hls/{path}/seg*.ts"| API_HLS
+    WHEPClient -->|"POST /whep/{path}/whep\n(SDP offer)"| API_WHEP
+    WHEPClient -->|"POST /streams/{path}/touch\nheartbeat every 4s"| API_REST
+
+    %% ── api-service → camera-simulator ────────────────────
+    API_REST -->|"POST /cameras/{id}/start\nPOST /cameras/{id}/stop\nPOST /cameras/{id}/assign\nPOST /cameras/{id}/clear\nPOST /cameras/{id}/transport\nPOST /library (proxy upload)\nGET /library (proxy list)"| SIM_API
+    API_POLL -->|"GET /cameras\n(sync VideoFile, Transport)\nevery 4s"| SIM_API
+
+    %% ── api-service → mediamtx ─────────────────────────────
+    API_POLL -->|"GET /v3/paths/list\nevery 3s"| MTX_API
+    API_WHEP -->|"Proxy SDP offer/answer\nforward headers + Location"| MTX_WHEP
+
+    %% ── camera-simulator FFmpeg → api-service HLS ingest ──
+    SIM_FFMPEG -->|"PUT /ingest/{path}/index.m3u8\nPUT /ingest/{path}/seg*.ts\nDELETE /ingest/{path}/seg*.ts\n(FFmpeg -method PUT)"| API_INGEST
+
+    %% ── camera-simulator FFmpeg → mediamtx RTSP ───────────
+    SIM_FFMPEG -->|"RTSP publish\nrtsp://mediamtx:8554/{path}\ntransport: TCP or UDP"| MTX_RTSP
+
+    %% ── Browser WebRTC ICE media data ──────────────────────
+    WHEPClient <-.->|"WebRTC media\nICE/DTLS/SRTP\n:8189/udp"| MTX_ICE
+
+    %% ── upload-streamer → api-service HLS ingest ──────────
+    UP_FFMPEG -->|"PUT /ingest/{stream}/index.m3u8\nPUT /ingest/{stream}/seg*.ts\n(FFmpeg -method PUT)"| API_INGEST
+
+    %% ── stream-tester → api-service ───────────────────────
+    TST_MON -->|"GET /cameras\nGET /streams\n(detect idle active streams)"| API_REST
+    TST_LAT -->|"POST /cameras/{id}/watch\nGET /hls/{path}/index.m3u8\nGET /hls/{path}/seg*.ts\n(measure startup latency)"| API_REST
+
+    %% ── api-service WS broadcasts ──────────────────────────
+    API_POLL -.->|"broadcast camera_updated\nwhen active/viewers changed"| API_WS
+    API_INGEST -.->|"setCameraActive(true)\non first PUT"| API_WS
+
+    class BROWSER browser
+    class API,API_REST,API_WS,API_INGEST,API_HLS,API_WHEP,API_POLL apiSvc
+    class CAMSIM,SIM_API,SIM_FFMPEG,SIM_LIB camSim
+    class MTX,MTX_RTSP,MTX_WHEP,MTX_HLS,MTX_API,MTX_ICE mtxSvc
+    class UPLOADER,UP_API,UP_FFMPEG uploader
+    class TESTER,TST_MON,TST_LAT,TST_MON_EP tester
+  </div>
+</div>
+
+<div class="legend">
+
+  <div class="legend-card">
+    <h3>api-service :8080</h3>
+    <ul>
+      <li><code>GET /rooms</code> — дерево Room → Device → Camera</li>
+      <li><code>GET /cameras</code> — плоский список із active/viewers</li>
+      <li><code>POST /cameras/{id}/watch</code> — запустити камеру на вимогу</li>
+      <li><code>POST /cameras/{id}/assign</code> — прив'язати відео з бібліотеки</li>
+      <li><code>POST /cameras/{id}/clear</code> — повернути на lavfi-генератор</li>
+      <li><code>POST /cameras/{id}/transport</code> — змінити tcp/udp</li>
+      <li><code>GET /library</code> / <code>POST /library</code> — відеобібліотека</li>
+      <li><code>PUT /ingest/{path}/*</code> — HLS ingest від FFmpeg</li>
+      <li><code>GET /hls/{path}/*</code> — роздача HLS браузеру</li>
+      <li><code>GET /ws</code> — WebSocket, push-оновлення камер</li>
+      <li><code>POST /whep/*</code> — проксі WHEP → mediamtx:8889</li>
+      <li><code>GET /streams</code> — список активних HLS-потоків</li>
+      <li><code>POST /streams/{path}/touch</code> — heartbeat WebRTC-плитки</li>
+    </ul>
+  </div>
+
+  <div class="legend-card">
+    <h3>camera-simulator :8081</h3>
+    <ul>
+      <li><code>GET /cameras</code> (<code>/stats</code>) — стан усіх камер + FFmpeg stats</li>
+      <li><code>POST /cameras/{id}/start</code> — запустити FFmpeg</li>
+      <li><code>POST /cameras/{id}/stop</code> — зупинити FFmpeg</li>
+      <li><code>POST /cameras/{id}/assign</code> — прив'язати asset до камери</li>
+      <li><code>POST /cameras/{id}/clear</code> — зняти відео, повернути lavfi</li>
+      <li><code>POST /cameras/{id}/transport</code> — tcp/udp для RTSP</li>
+      <li><code>GET /library</code> / <code>POST /library</code> — управління відеофайлами</li>
+      <li>FFmpeg публікує: RTSP → mediamtx AND HLS PUT → api-service</li>
+    </ul>
+  </div>
+
+  <div class="legend-card">
+    <h3>mediamtx (multi-port)</h3>
+    <ul>
+      <li><span class="tag port">:8554</span> RTSP — camera-simulator публікує сюди</li>
+      <li><span class="tag port">:8889</span> WebRTC WHEP — браузер підписується</li>
+      <li><span class="tag port">:8888</span> HLS fallback від mediamtx</li>
+      <li><span class="tag port">:8189/udp</span> ICE UDP mux — WebRTC медіадані</li>
+      <li><span class="tag port">:9997</span> HTTP API — api-service поллить кожні 3s</li>
+      <li>Транскодування: RTSP → WebRTC (нульова затримка)</li>
+    </ul>
+  </div>
+
+  <div class="legend-card">
+    <h3>upload-streamer :8082</h3>
+    <ul>
+      <li><code>POST /upload</code> — завантаж відео + запусти FFmpeg-стрім</li>
+      <li><code>POST /stop</code> — зупинити поточний стрім</li>
+      <li><code>GET /status</code> — стан поточного стріму</li>
+      <li>FFmpeg відправляє HLS PUT → <code>api-service:8080/ingest/{stream}/*</code></li>
+      <li>Незалежний від camera-simulator (окремий потік у api-service)</li>
+    </ul>
+  </div>
+
+  <div class="legend-card">
+    <h3>stream-tester :8083</h3>
+    <ul>
+      <li><code>GET /test/latency?camera_id=X</code> — вимірює час від watch до першого сегменту</li>
+      <li><code>GET /monitor</code> — повертає активні потоки без слухачів</li>
+      <li>Моніторинг кожні 5s: якщо стрім live і viewers=0 → лог alert</li>
+      <li>Тестер → api-service: <code>GET /cameras</code>, <code>GET /streams</code>, <code>POST /cameras/{id}/watch</code>, <code>GET /hls/*</code></li>
+    </ul>
+  </div>
+
+  <div class="legend-card">
+    <h3>Потоки даних (відео)</h3>
+    <ul>
+      <li><span class="tag proto">RTSP</span> camera-simulator → mediamtx (низька затримка)</li>
+      <li><span class="tag proto">WebRTC</span> mediamtx → браузер (через WHEP proxy api-service)</li>
+      <li><span class="tag proto">HLS</span> camera-simulator → api-service → браузер (fallback)</li>
+      <li><span class="tag proto">HLS</span> upload-streamer → api-service → браузер (окремий потік)</li>
+      <li>WebSocket: api-service → браузер (push оновлень стану камер)</li>
+      <li>Idle-stop: api-service зупиняє камеру якщо 20s немає глядачів</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    flowchart: {
+      curve: 'basis',
+      nodeSpacing: 40,
+      rankSpacing: 60,
+      padding: 20,
+    },
+    themeVariables: {
+      primaryColor: '#1e3a5f',
+      primaryTextColor: '#e2e8f0',
+      primaryBorderColor: '#4fc3f7',
+      lineColor: '#475569',
+      secondaryColor: '#1a2a3a',
+      tertiaryColor: '#1a1f2e',
+      edgeLabelBackground: '#1a1f2e',
+      fontSize: '13px',
+    }
+  });
+</script>
+</body>
+</html>
