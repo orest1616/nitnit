@@ -98,7 +98,7 @@ type camera struct {
 	Active       bool   `json:"active"`
 	VideoAssetID string `json:"video_asset_id,omitempty"`
 	VideoFile    string `json:"video_file,omitempty"` // path to uploaded video (empty = use lavfi theme)
-	Transport    string `json:"transport"`             // rtsp_transport: tcp | udp (default: tcp)
+	Transport    string `json:"transport"`            // rtsp_transport: tcp | udp (default: tcp)
 	wantRunning  bool
 	cmd          *exec.Cmd
 	st           *stats
@@ -114,12 +114,12 @@ type videoAsset struct {
 }
 
 type simulator struct {
-	mu            sync.Mutex
-	cameras       map[string]*camera
-	library       map[string]*videoAsset
-	ingestURL     string // api-service base URL for HLS push
+	mu             sync.Mutex
+	cameras        map[string]*camera
+	library        map[string]*videoAsset
+	ingestURL      string // api-service base URL for HLS push
 	rtspPublishURL string // MediaMTX RTSP ingest, e.g. rtsp://mediamtx:8554
-	uploadDir     string
+	uploadDir      string
 }
 
 type themeConfig struct {
@@ -188,7 +188,7 @@ func newSimulator() *simulator {
 		ingestURL:      ingestURL,
 		rtspPublishURL: strings.TrimRight(rtspURL, "/"),
 		uploadDir:      uploadDir,
-		library:     make(map[string]*videoAsset),
+		library:        make(map[string]*videoAsset),
 		cameras: map[string]*camera{
 			"cam1": {ID: "cam1", Name: "Master Control", StreamPath: "camera1"},
 			"cam2": {ID: "cam2", Name: "Replay Desk", StreamPath: "camera2"},

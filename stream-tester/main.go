@@ -16,14 +16,14 @@ import (
 // stream-tester measures HLS startup latency and reports idle streams (no listeners).
 
 type latencyResult struct {
-	CameraID      string `json:"camera_id"`
-	StreamPath    string `json:"stream_path"`
-	WatchMS       int64  `json:"watch_ms"`
-	PlaylistMS    int64  `json:"playlist_ms"`
-	FirstSegmentMS int64 `json:"first_segment_ms,omitempty"`
-	TotalMS       int64  `json:"total_ms"`
-	OK            bool   `json:"ok"`
-	Error         string `json:"error,omitempty"`
+	CameraID       string `json:"camera_id"`
+	StreamPath     string `json:"stream_path"`
+	WatchMS        int64  `json:"watch_ms"`
+	PlaylistMS     int64  `json:"playlist_ms"`
+	FirstSegmentMS int64  `json:"first_segment_ms,omitempty"`
+	TotalMS        int64  `json:"total_ms"`
+	OK             bool   `json:"ok"`
+	Error          string `json:"error,omitempty"`
 }
 
 type cameraRow struct {

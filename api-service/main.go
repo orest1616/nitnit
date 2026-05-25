@@ -29,13 +29,13 @@ var viewerHTML []byte
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Camera struct {
-	ID         string `json:"id"`
-	DeviceID   string `json:"device_id"`
-	RoomID     string `json:"room_id"`
-	Name       string `json:"name"`
-	StreamPath string `json:"stream_path"`
-	Active     bool   `json:"active"`
-	Viewers    int    `json:"viewers"`
+	ID           string `json:"id"`
+	DeviceID     string `json:"device_id"`
+	RoomID       string `json:"room_id"`
+	Name         string `json:"name"`
+	StreamPath   string `json:"stream_path"`
+	Active       bool   `json:"active"`
+	Viewers      int    `json:"viewers"`
 	VideoAssetID string `json:"video_asset_id,omitempty"`
 	VideoFile    string `json:"video_file,omitempty"`
 	Transport    string `json:"transport,omitempty"`
@@ -196,17 +196,17 @@ type mtxPathState struct {
 }
 
 type server struct {
-	db            *store
-	cameraSimURL  string
-	mtxAPIURL     string
-	mtxWHEPURL    string
-	hls           *hlsStore
-	viewers       *viewerTracker
-	idleStop      time.Duration
-	idleSince     map[string]time.Time
-	idleMu        sync.Mutex
-	mtxMu         sync.RWMutex
-	mtxPaths      map[string]mtxPathState
+	db           *store
+	cameraSimURL string
+	mtxAPIURL    string
+	mtxWHEPURL   string
+	hls          *hlsStore
+	viewers      *viewerTracker
+	idleStop     time.Duration
+	idleSince    map[string]time.Time
+	idleMu       sync.Mutex
+	mtxMu        sync.RWMutex
+	mtxPaths     map[string]mtxPathState
 
 	upgrader  websocket.Upgrader
 	wsClients map[*websocket.Conn]bool
@@ -716,8 +716,8 @@ func (s *server) refreshMtxPaths() map[string]mtxPathState {
 	defer resp.Body.Close()
 	var payload struct {
 		Items []struct {
-			Name    string `json:"name"`
-			Ready   bool   `json:"ready"`
+			Name    string     `json:"name"`
+			Ready   bool       `json:"ready"`
 			Readers []struct{} `json:"readers"`
 		} `json:"items"`
 	}
@@ -852,10 +852,10 @@ func (s *server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]interface{}{
-		"playback":      "webrtc",
-		"whep_prefix":   "/whep",
-		"hls_prefix":    "/hls",
-		"latency_hint":  "WebRTC (WHEP) — низька затримка; HLS — запасний варіант",
+		"playback":     "webrtc",
+		"whep_prefix":  "/whep",
+		"hls_prefix":   "/hls",
+		"latency_hint": "WebRTC (WHEP) — низька затримка; HLS — запасний варіант",
 	})
 }
 
@@ -1187,8 +1187,8 @@ func main() {
 		srv.wsMu.Unlock()
 
 		writeJSON(w, map[string]interface{}{
-			"ws_clients": wsCount,
-			"cameras":    cams,
+			"ws_clients":  wsCount,
+			"cameras":     cams,
 			"hls_streams": hlsInfo,
 		})
 	})
